@@ -27,8 +27,7 @@ import { GamepadInput, gamepadStickPipeline } from "three-gamepad-controls";
 
 const lookPipeline = gamepadStickPipeline({ mode: "radial" })
   .deadzone(0.15, { rescale: true })
-  .responseCurve("cubic")
-  .invert("y");
+  .responseCurve("cubic");
 
 const gamepadInput = new GamepadInput({
   axisDeadzone: 0.05,
@@ -91,11 +90,20 @@ Returns an axis value after scalar dead zone processing. Pass `options.deadzone`
 
 ### `stick(xAxis, yAxis, pipeline?)`
 
-Reads the two raw axes as `{ x, y }` and passes that vector through a stateless pipeline. When `pipeline` is omitted, the instance's `stickPipeline` is used. When supplied, it replaces the instance pipeline for that read rather than being appended or merged.
+Reads the two raw axes as `{ x, y }` and passes that vector through the instance's `stickPipeline`. Passing a third argument replaces the entire pipeline for that read. The next call that omits it uses the instance default again.
 
-`DEFAULT_GAMEPAD_STICK_PIPELINE` applies one axial deadzone with threshold `0.1` and no rescaling, preserving the library's historical behavior. An empty pipeline is an identity operation.
+To invert vertical look with the library's default axial deadzone of `0.1`, use `DEFAULT_GAMEPAD_STICK_PIPELINE.invert("y")`. If you configured a custom `lookPipeline` as in the constructor example, derive the inversion from that pipeline to keep its calibration.
 
-For example, this read bypasses the configured default pipeline:
+```ts
+const invertedLook = lookPipeline.invert("y");
+const look = gamepadInput.stick(
+  GAMEPAD_AXIS.RightX,
+  GAMEPAD_AXIS.RightY,
+  invertedLook,
+);
+```
+
+For calibration, pass an empty `gamepadStickPipeline()` to see what the stick reports at rest. To set your own deadzone, start from the same empty pipeline and append `.deadzone(...)`.
 
 ```ts
 const rawLook = gamepadInput.stick(

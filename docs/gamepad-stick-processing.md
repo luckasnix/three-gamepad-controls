@@ -14,42 +14,41 @@ Stages run exactly in the configured order. The pipeline does not reorder them, 
 
 ## Creating a pipeline
 
-Use `gamepadStickPipeline(options?)` and append processing stages with fluent methods:
+To invert vertical look and keep the default protection against stick drift, append `invert("y")` to the library's default pipeline. The Pointer Lock look binding uses the right stick by default.
+
+```ts
+import {
+  DEFAULT_GAMEPAD_STICK_PIPELINE,
+  GamepadPointerLockControls,
+} from "three-gamepad-controls";
+
+const invertedLook = DEFAULT_GAMEPAD_STICK_PIPELINE.invert("y");
+const controls = new GamepadPointerLockControls(pointerLockControls, {
+  lookStick: { pipeline: invertedLook },
+});
+```
+
+The default pipeline is equivalent to `gamepadStickPipeline().deadzone()`. It applies an axial deadzone of `0.1` without rescaling. With `invertedLook`, a vertical reading of `0.04` becomes zero and a reading of `0.5` becomes `-0.5`.
+
+To measure raw input for calibration or set your own deadzone, start with the empty pipeline returned by `gamepadStickPipeline()`. Each fluent method returns a new frozen pipeline, so you can reuse the raw and calibrated versions independently.
 
 ```ts
 import { gamepadStickPipeline } from "three-gamepad-controls";
 
-const lookPipeline = gamepadStickPipeline({ mode: "radial" })
-  .deadzone(0.12, { rescale: true })
-  .responseCurve("cubic")
-  .invert("y");
-```
-
-The pipeline itself implements `GamepadStickProcessor`, so it can be processed directly or passed anywhere a stick pipeline is accepted:
-
-```ts
-const look = lookPipeline.process({ x: 0.5, y: -0.25 });
-```
-
-Every fluent method returns a new frozen pipeline. Existing pipelines remain unchanged and can be reused as intermediate configurations:
-
-```ts
-const normalizedStick = gamepadStickPipeline({ mode: "radial" }).deadzone(
-  0.12,
-  { rescale: true },
-);
-
+const raw = gamepadStickPipeline({ mode: "radial" });
+const normalizedStick = raw.deadzone(0.12, { rescale: true });
 const movementPipeline = normalizedStick.responseCurve("quadratic");
-const lookPipeline = normalizedStick.responseCurve("cubic").invert("y");
+const lookPipeline = normalizedStick.responseCurve("cubic");
+const invertedCalibratedLook = lookPipeline.invert("y");
 ```
 
-An empty pipeline is an identity operation:
+A pipeline implements `GamepadStickProcessor`. Call `process()` directly to compare the raw and calibrated readings for the same sample.
 
 ```ts
-const rawPipeline = gamepadStickPipeline();
+const sample = { x: 0, y: 0.04 };
+const measured = raw.process(sample); // { x: 0, y: 0.04 }
+const look = invertedCalibratedLook.process(sample); // { x: 0, y: 0 }
 ```
-
-`DEFAULT_GAMEPAD_STICK_PIPELINE` is equivalent to `gamepadStickPipeline().deadzone()`. It preserves the historical axial deadzone of `0.1` without rescaling, a response curve, or inversion.
 
 ## Processing modes
 
@@ -148,8 +147,12 @@ Axial mode preserves each component's sign while applying the response curve to 
 ![Three coordinate diagrams showing how inverting X, Y, or both components reflects a gamepad stick vector.](../assets/stick-inversion.webp "Gamepad stick axis inversion")
 
 ```ts
-const invertedLook = gamepadStickPipeline().invert("y");
+import { DEFAULT_GAMEPAD_STICK_PIPELINE } from "three-gamepad-controls";
+
+const invertedLook = DEFAULT_GAMEPAD_STICK_PIPELINE.invert("y");
 ```
+
+If your game already has a calibrated look pipeline, use `lookPipeline.invert("y")` to keep its deadzone and response curve.
 
 ### `transform(operation)`
 
