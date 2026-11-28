@@ -245,13 +245,31 @@ describe("GamepadStickPipeline.deadzone", () => {
     expect(midpoint.y).toBeCloseTo(-0.4, 14);
   });
 
+  test.each([NaN, Infinity, -Infinity])(
+    "rejects a non-finite threshold of %s when configuring the dead zone",
+    (threshold) => {
+      for (const mode of ["axial", "radial"] as const) {
+        const pipeline = gamepadStickPipeline({ mode });
+        for (const rescale of [false, true]) {
+          expect(() => pipeline.deadzone(threshold, { rescale })).toThrow(
+            RangeError,
+          );
+          expect(() =>
+            pipeline.deadzone(threshold, { rescale, maxInput: undefined }),
+          ).toThrow(RangeError);
+          expect(() =>
+            pipeline.deadzone(threshold, { rescale, maxInput: 0.9 }),
+          ).toThrow(RangeError);
+        }
+      }
+    },
+  );
+
   test.each([
     [0.1, 0.1],
     [0.9, 0.1],
     [-0.1, 0.9],
     [0.1, 1.1],
-    [NaN, 0.9],
-    [-Infinity, 0.9],
     [0.1, NaN],
     [0.1, Infinity],
   ])(
@@ -274,16 +292,19 @@ describe("GamepadStickPipeline.deadzone", () => {
   test("treats an undefined maxInput like an omitted upper bound", () => {
     const pipeline = gamepadStickPipeline();
     const input = { x: 0.1, y: 1.2 };
-    for (const [threshold, rescale] of [
-      [0.1, false],
-      [0.1, true],
-      [1, true],
+    for (const [threshold, rescale, expectedX] of [
+      [0.1, false, 0.1],
+      [0.1, true, 0],
+      [undefined, true, 0],
+      [1, true, 0],
     ] as const) {
+      const result = pipeline.deadzone(threshold, { rescale }).process(input);
+      expect(result.x).toBe(expectedX);
       expect(
         pipeline
           .deadzone(threshold, { rescale, maxInput: undefined })
           .process(input),
-      ).toEqual(pipeline.deadzone(threshold, { rescale }).process(input));
+      ).toEqual(result);
     }
   });
 

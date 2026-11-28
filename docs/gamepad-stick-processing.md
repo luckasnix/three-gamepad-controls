@@ -77,7 +77,7 @@ The mode only determines how a compatible stage interprets the stick value. It d
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `threshold` | `number` | `0.1` | Neutral-region threshold. |
+| `threshold` | `number` | `0.1` | Finite neutral-region threshold. Calling `deadzone()` with `NaN`, `Infinity`, or `-Infinity` throws a `RangeError`. |
 | `options.mode` | `"axial" \| "radial"` | Pipeline mode | Processes components independently or processes vector magnitude. |
 | `options.rescale` | `boolean` | `false` | Remaps the remaining component range or magnitude to start at zero. |
 | `options.maxInput` | `number` | `1` when rescaling | Input magnitude that produces full output. Supplying a value requires `rescale: true`. |

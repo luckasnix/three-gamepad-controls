@@ -108,10 +108,11 @@ export type GamepadStickPipeline = GamepadStickProcessor & {
   /**
    * Appends an axial or radial dead zone.
    *
-   * @param threshold - Dead zone threshold.
+   * @param threshold - Finite dead zone threshold. Defaults to 0.1.
    * @param options - Optional dead zone configuration.
    * @returns New pipeline containing the dead zone.
-   * @throws RangeError if the supplied calibration is invalid.
+   * @throws RangeError at configuration time if the threshold is non-finite
+   * or the supplied calibration is invalid.
    */
   deadzone(
     threshold?: number,
@@ -380,10 +381,12 @@ const createDeadzoneProcessor = (
   rescale: boolean,
   maxInput?: number,
 ): GamepadStickProcessor => {
+  if (!Number.isFinite(threshold)) {
+    throw new RangeError("Dead zone threshold must be finite");
+  }
   if (
     maxInput !== undefined &&
     (rescale !== true ||
-      !Number.isFinite(threshold) ||
       !Number.isFinite(maxInput) ||
       threshold < 0 ||
       threshold >= maxInput ||
