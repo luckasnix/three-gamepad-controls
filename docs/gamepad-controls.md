@@ -16,16 +16,16 @@ Subclasses pass selection options to `super(options?)`.
 
 `gamepadIndex` must be an integer from [`MIN_GAMEPAD_INDEX`](./core.md#min_gamepad_index) through [`MAX_GAMEPAD_INDEX`](./core.md#max_gamepad_index); any other value throws a `RangeError`. Selecting an explicit slot disables automatic fallback. See [Multiple Gamepads](./multiple-gamepads.md) for slot reuse, lifecycle, and examples using multiple controls.
 
-`GamepadControlsOptions` intentionally exposes only gamepad selection. Ready-made subclasses associate [stateless stick pipelines](./gamepad-stick-processing.md) with named actions such as `moveStick`, `lookStick`, or `panStick` in their own option types.
+`GamepadControlsOptions` exposes gamepad selection. Ready-made subclasses accept stick processors in their options for actions such as `moveStick`, `lookStick`, or `panStick`.
 
 ## Stick action bindings
 
-Ready-made wrappers group the axes and pipeline for each two-dimensional action. Every stick binding accepts optional `xAxis`, `yAxis`, and `pipeline` fields; omitted fields inherit that action's defaults.
+Each stick action has optional `xAxis`, `yAxis`, and `pipeline` fields. The `pipeline` field accepts a full pipeline or a stateless object with a `process(value)` method. For example, swap the raw rotation axes and set the pan axes independently:
 
 ```ts
 const gamepadControls = new GamepadOrbitControls(orbitControls, {
   rotateStick: {
-    pipeline: lookPipeline,
+    pipeline: { process: ({ x, y }) => ({ x: y, y: x }) },
   },
   panStick: {
     xAxis: GAMEPAD_AXIS.LeftX,
@@ -34,7 +34,7 @@ const gamepadControls = new GamepadOrbitControls(orbitControls, {
 });
 ```
 
-Each field is resolved independently. Overriding only `pipeline` keeps both default axes, while overriding only `xAxis` keeps the default Y axis and pipeline. A supplied pipeline replaces the complete action default rather than merging processor lists.
+Each omitted or `undefined` field inherits the action's default. In this example, rotation uses its usual axes with the swap processor, while panning uses the specified axes with its usual processing. For composing processors and extending resolved bindings, see [Stick Processing](./gamepad-stick-processing.md#action-bindings).
 
 | Wrapper | Stick actions |
 | --- | --- |

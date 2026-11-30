@@ -17,7 +17,7 @@ The input module uses native `EventTarget` and has no Three.js dependency. The p
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `axisDeadzone` | `number` | `0.1` | Default dead zone threshold for scalar `axis()` reads. |
-| `stickPipeline` | `GamepadStickPipeline` | `DEFAULT_GAMEPAD_STICK_PIPELINE` | Default stateless pipeline for `stick()` reads. |
+| `stickPipeline` | `GamepadStickProcessor` | `DEFAULT_GAMEPAD_STICK_PIPELINE` | Default processor for `stick()` reads. Accepts a pipeline or an object with a `process(value)` method. |
 | `gamepadIndex` | `number` | `undefined` | Browser-assigned gamepad slot to select. When omitted, adopts the lowest connected index and keeps that slot until its loss is observed, even if a lower index connects later. |
 
 Configure stick processing defaults once when creating the input:
@@ -37,7 +37,19 @@ const gamepadInput = new GamepadInput({
 
 `gamepadIndex` must be an integer from [`MIN_GAMEPAD_INDEX`](./core.md#min_gamepad_index) through [`MAX_GAMEPAD_INDEX`](./core.md#max_gamepad_index); any other value throws a `RangeError`. An explicit index never falls back to another gamepad. See [Multiple Gamepads](./multiple-gamepads.md) for slot reuse, lifecycle, and multi-player examples.
 
-`axisDeadzone` affects only `axis()` reads. `stickPipeline` affects only `stick()` and is replaced as a whole when a pipeline is passed directly to that method. See [Stick Processing](./gamepad-stick-processing.md) for the fluent API, processor contract, composition order, and wrapper bindings.
+`axisDeadzone` affects only `axis()` reads. To swap the two raw axes on every `stick()` read, pass a processor directly.
+
+```ts
+import { GamepadInput, type GamepadStickProcessor } from "three-gamepad-controls";
+
+const swapAxes = {
+  process: ({ x, y }) => ({ x: y, y: x }),
+} satisfies GamepadStickProcessor;
+
+const input = new GamepadInput({ stickPipeline: swapAxes });
+```
+
+This processor receives the raw axes, including small values near the center. To keep the library's default deadzone before swapping, use `DEFAULT_GAMEPAD_STICK_PIPELINE.pipe(swapAxes)`. See [Stick Processing](./gamepad-stick-processing.md).
 
 ## Properties
 
@@ -90,7 +102,7 @@ Returns an axis value after scalar dead zone processing. Pass `options.deadzone`
 
 ### `stick(xAxis, yAxis, pipeline?)`
 
-Reads the two raw axes as `{ x, y }` and passes that vector through the instance's `stickPipeline`. Passing a third argument replaces the entire pipeline for that read. The next call that omits it uses the instance default again.
+Reads the two raw axes as `{ x, y }` and calls the selected processor's `process()` method once. Pass a processor as the third argument to replace the instance's `stickPipeline` for one read. The next call that omits the argument uses the instance default again.
 
 To invert vertical look with the library's default axial deadzone of `0.1`, use `DEFAULT_GAMEPAD_STICK_PIPELINE.invert("y")`. If you configured a custom `lookPipeline` as in the constructor example, derive the inversion from that pipeline to keep its calibration.
 
@@ -103,7 +115,7 @@ const look = gamepadInput.stick(
 );
 ```
 
-`stick()` returns the pipeline's result directly, which can be an object shared by a custom stage. Its TypeScript type, `Readonly<GamepadStick>`, allows reading `look.x` and `look.y`. If your code writes to either component, make a copy with `const editable = { ...look }` and write to that copy.
+`stick()` returns the processor's result directly, which can be a shared object. Its TypeScript type, `Readonly<GamepadStick>`, allows reading `look.x` and `look.y`. If your code writes to either component, make a copy with `const editable = { ...look }` and write to that copy.
 
 For calibration, pass an empty `gamepadStickPipeline()` to see what the stick reports at rest. To set your own deadzone, start from the same empty pipeline and append `.deadzone(...)`.
 

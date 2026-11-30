@@ -176,7 +176,7 @@ The callback result is passed directly to the next stage. Out-of-range values an
 
 ### `pipe(processor)`
 
-Use `pipe()` to append a reusable `GamepadStickProcessor`. Another pipeline is also a processor and can therefore be composed directly:
+Use `transform(fn)` to append a function. Use `pipe(processor)` to append an object with a `process(value)` method, including another pipeline.
 
 ```ts
 const normalizedStick = gamepadStickPipeline({ mode: "radial" })
@@ -197,7 +197,7 @@ type GamepadStickProcessor = {
 };
 ```
 
-Implementations must be pure and stateless: do not mutate `value`, retain frame-to-frame state, or return partial results.
+The same contract applies when you pass a processor directly to a reader or an action binding. Implement `process(value)` as a pure function of its input. Return a complete stick and keep the input intact. Effects that track previous frames belong to the action that owns them.
 
 ## Limiting movement magnitude
 
@@ -226,7 +226,7 @@ The function accepts a readonly stick and a finite maximum greater than or equal
 
 ## Using a pipeline with GamepadInput
 
-Set an instance default with `stickPipeline`:
+Set an instance default with `stickPipeline`. It accepts any `GamepadStickProcessor`, including the look pipeline built above.
 
 ```ts
 const input = new GamepadInput({
@@ -246,7 +246,7 @@ const movement = input.stick(
 );
 ```
 
-The per-read pipeline replaces the instance pipeline completely; it is not merged or appended. `axis()` remains a scalar API and uses `axisDeadzone`, not a stick pipeline.
+The processor selected for a read receives the raw axes. To combine processing steps, compose them first with `transform()` or `pipe()`. Scalar `axis()` reads use `axisDeadzone`.
 
 ## Action bindings
 
@@ -285,7 +285,13 @@ const lookStick = resolveGamepadStickBinding(
 const look = input.stick(lookStick.xAxis, lookStick.yAxis, lookStick.pipeline);
 ```
 
-`resolveGamepadStickBinding(defaults, options?)` resolves each field independently with nullish fallback. An omitted or `undefined` field preserves its default, while a supplied pipeline replaces the complete default pipeline. The result always contains `xAxis`, `yAxis`, and `pipeline`.
+`resolveGamepadStickBinding(defaults, options?)` resolves each field independently. An omitted or `undefined` field inherits the action's default. A supplied processor replaces the entire default pipeline for that action.
+
+In TypeScript, the resolved `lookStick.pipeline` has type `GamepadStickProcessor`, which exposes `process()`. If your code called `lookStick.pipeline.invert("y")`, keep the pipeline returned by the factory and call `lookPipeline.invert("y")` on it. When you only have the resolved binding, start a new pipeline with its processor:
+
+```ts
+const invertedLook = gamepadStickPipeline().pipe(lookStick.pipeline).invert("y");
+```
 
 ## Stateful processing
 

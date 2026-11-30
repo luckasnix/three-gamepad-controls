@@ -71,6 +71,32 @@ describe("GamepadPointerLockControls construction", () => {
     ).toThrow("gamepadIndex must be an integer");
   });
 
+  gamepadTest("applies a custom look processor only to the right stick", () => {
+    const native = createPointerLockControls();
+    const swapAxes = {
+      process: vi.fn(({ x, y }: Readonly<GamepadStick>) => ({ x: y, y: x })),
+    };
+    const controls = createControls(native, {
+      lookStick: { pipeline: swapAxes },
+    });
+    polling.publishFrame([0, { axes: [0.04, -0.5, 0.25, 0.05] }]);
+    const deltaTime = 0.2;
+    controls.update(deltaTime);
+
+    expect(swapAxes.process).toHaveBeenCalledExactlyOnceWith({
+      x: 0.25,
+      y: 0.05,
+    });
+    expect(native.object.position.toArray()).toEqual([0, 0, -0.5]);
+    const angle = deltaTime * Math.PI;
+    expectQuaternionToBeCloseTo(
+      native.object.quaternion,
+      new Quaternion().setFromEuler(
+        new Euler(-0.25 * angle, -0.05 * angle, 0, "YXZ"),
+      ),
+    );
+  });
+
   gamepadTest.each([undefined, 0.05])(
     "reads each configured stick once with smoothing half-life %s",
     (lookSmoothingHalfLife) => {

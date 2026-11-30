@@ -173,9 +173,9 @@ export type GamepadStickBindingOptions = {
   yAxis?: number;
 
   /**
-   * Stateless processing pipeline for this action.
+   * Stateless processor or pipeline applied to this action's axes.
    */
-  pipeline?: GamepadStickPipeline;
+  pipeline?: GamepadStickProcessor;
 };
 
 /**

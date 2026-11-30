@@ -7,7 +7,7 @@ import { GamepadManager } from "./gamepad-manager.ts";
 import {
   DEFAULT_GAMEPAD_STICK_PIPELINE,
   type GamepadStick,
-  type GamepadStickPipeline,
+  type GamepadStickProcessor,
 } from "./gamepad-stick-processing.ts";
 
 /**
@@ -53,10 +53,10 @@ export type GamepadInputOptions = {
   axisDeadzone: number;
 
   /**
-   * Default stateless processing pipeline for stick reads.
+   * Default processor for stick reads. Accepts a stateless processor or pipeline.
    * @default DEFAULT_GAMEPAD_STICK_PIPELINE
    */
-  stickPipeline: GamepadStickPipeline;
+  stickPipeline: GamepadStickProcessor;
 
   /**
    * Browser-assigned gamepad slot to use.
@@ -478,17 +478,17 @@ export class GamepadInput extends EventTarget {
   }
 
   /**
-   * Returns a two-axis stick after applying a stateless processing pipeline.
+   * Reads two raw axes and applies the selected stick processor.
    *
    * @param xAxis - Horizontal axis index.
    * @param yAxis - Vertical axis index.
-   * @param pipeline - Optional pipeline replacing the instance default.
-   * @returns The readonly stick returned by the selected pipeline.
+   * @param pipeline - Optional processor replacing the instance default for this read.
+   * @returns The readonly stick returned by the selected processor.
    */
   public stick(
     xAxis: number,
     yAxis: number,
-    pipeline?: GamepadStickPipeline,
+    pipeline?: GamepadStickProcessor,
   ): Readonly<GamepadStick> {
     const x = this.#gamepad?.axes[xAxis] ?? 0;
     const y = this.#gamepad?.axes[yAxis] ?? 0;

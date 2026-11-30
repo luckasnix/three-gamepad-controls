@@ -1,13 +1,15 @@
 import { expectTypeOf } from "vitest";
 
-import type {
+import {
+  DEFAULT_GAMEPAD_STICK_PIPELINE,
   GamepadInput,
-  GamepadStick,
-  GamepadStickPipeline,
-  GamepadStickProcessor,
-  GamepadStickSmoother,
-  GamepadStickTransform,
-  limitGamepadStickMagnitude,
+  type GamepadStick,
+  type GamepadStickBindingOptions,
+  type GamepadStickPipeline,
+  type GamepadStickProcessor,
+  type GamepadStickSmoother,
+  type GamepadStickTransform,
+  type limitGamepadStickMagnitude,
 } from "../../src/index.ts";
 
 declare const pipeline: GamepadStickPipeline;
@@ -31,3 +33,13 @@ expectTypeOf<GamepadInput["stick"]>().returns.toEqualTypeOf<
 expectTypeOf<
   GamepadStickSmoother["update"]
 >().returns.toEqualTypeOf<GamepadStick>();
+
+const swapAxes = {
+  process: ({ x, y }) => ({ x: y, y: x }),
+} satisfies GamepadStickProcessor;
+const input = new GamepadInput({ stickPipeline: swapAxes });
+const binding = { pipeline: swapAxes } satisfies GamepadStickBindingOptions;
+input.stick(0, 1, binding.pipeline);
+expectTypeOf(
+  DEFAULT_GAMEPAD_STICK_PIPELINE.invert("y"),
+).toEqualTypeOf<GamepadStickPipeline>();

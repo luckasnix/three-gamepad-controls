@@ -584,6 +584,24 @@ describe("GamepadInput value reads", () => {
     },
   );
 
+  gamepadTest("runs the selected stick processor once per read", () => {
+    const swapAxes = {
+      process: vi.fn(({ x, y }: Readonly<GamepadStick>) => ({ x: y, y: x })),
+    };
+    const invertX = {
+      process: vi.fn(({ x, y }: Readonly<GamepadStick>) => ({ x: -x, y })),
+    };
+    const input = createInput({ stickPipeline: swapAxes });
+    const raw = { x: 0.25, y: -0.5 };
+    polling.publishFrame([0, { axes: [raw.x, raw.y] }]);
+    input.update();
+    expect(input.stick(0, 1)).toEqual({ x: -0.5, y: 0.25 });
+    expect(input.stick(0, 1, invertX)).toEqual({ x: -0.25, y: -0.5 });
+    expect(input.stick(0, 1)).toEqual({ x: -0.5, y: 0.25 });
+    expect(swapAxes.process.mock.calls).toEqual([[raw], [raw]]);
+    expect(invertX.process).toHaveBeenCalledExactlyOnceWith(raw);
+  });
+
   gamepadTest("returns the frozen object supplied by a stick transform", () => {
     const result = Object.freeze({ x: 0.5, y: -0.25 });
     const input = createInput({
