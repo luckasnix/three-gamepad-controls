@@ -23,14 +23,18 @@ describe("gamepadStickPipeline", () => {
   test("passes transform results into piped reusable pipelines", () => {
     const input = Object.freeze({ x: 0.25, y: -0.5 });
     const firstResult = { x: 0.5, y: -0.5 };
-    const secondResult = { x: 0.5, y: 0.5 };
+    const secondResult = Object.freeze({ x: 0.5, y: 0.5 });
     const first = vi.fn(() => firstResult);
     const second = vi.fn(() => secondResult);
     const reusablePipeline = gamepadStickPipeline().transform(second);
     const pipeline = gamepadStickPipeline()
       .transform(first)
       .pipe(reusablePipeline);
-    expect(pipeline.process(input)).toBe(secondResult);
+    const result = pipeline.process(input);
+    expect(result).toBe(secondResult);
+    const editable = { ...result };
+    editable.x = 1;
+    expect(secondResult.x).toBe(0.5);
     expect(first).toHaveBeenCalledExactlyOnceWith(input);
     expect(second).toHaveBeenCalledExactlyOnceWith(firstResult);
   });
@@ -56,7 +60,7 @@ describe("gamepadStickPipeline", () => {
 describe("limitGamepadStickMagnitude", () => {
   test("preserves partial deflection and scales to a smaller maximum", () => {
     const input = Object.freeze({ x: 0.3, y: -0.4 });
-    expect(limitGamepadStickMagnitude(input)).toEqual(input);
+    expect(limitGamepadStickMagnitude(input)).toBe(input);
     expect(limitGamepadStickMagnitude(input, 0.5)).toEqual(input);
     const limited = limitGamepadStickMagnitude(input, 0.25);
     expect(limited.x).toBeCloseTo(0.15, 14);

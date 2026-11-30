@@ -103,6 +103,8 @@ const look = gamepadInput.stick(
 );
 ```
 
+`stick()` returns the pipeline's result directly, which can be an object shared by a custom stage. Its TypeScript type, `Readonly<GamepadStick>`, allows reading `look.x` and `look.y`. If your code writes to either component, make a copy with `const editable = { ...look }` and write to that copy.
+
 For calibration, pass an empty `gamepadStickPipeline()` to see what the stick reports at rest. To set your own deadzone, start from the same empty pipeline and append `.deadzone(...)`.
 
 ```ts

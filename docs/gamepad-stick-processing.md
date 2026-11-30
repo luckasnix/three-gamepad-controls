@@ -50,6 +50,13 @@ const measured = raw.process(sample); // { x: 0, y: 0.04 }
 const look = invertedCalibratedLook.process(sample); // { x: 0, y: 0 }
 ```
 
+`process()` returns `Readonly<GamepadStick>`. In the example above, `measured` and `sample` are the same object. A custom transform can also return its own frozen object. TypeScript lets you read either component directly and rejects assignments to it. If you need to edit a component, copy the result first:
+
+```ts
+const editable = { ...measured };
+editable.y = 0; // sample.y is still 0.04.
+```
+
 ## Processing modes
 
 `GamepadStickProcessingMode` is the shared `"axial" | "radial"` geometry used by processing stages that operate on either stick components or vector magnitude:
@@ -186,7 +193,7 @@ const lookPipeline = gamepadStickPipeline()
 
 ```ts
 type GamepadStickProcessor = {
-  process(value: Readonly<GamepadStick>): GamepadStick;
+  process(value: Readonly<GamepadStick>): Readonly<GamepadStick>;
 };
 ```
 
@@ -194,7 +201,7 @@ Implementations must be pure and stateless: do not mutate `value`, retain frame-
 
 ## Limiting movement magnitude
 
-`limitGamepadStickMagnitude(value, max = 1)` caps the length of a 2D vector while preserving its direction. Values at or below the limit retain their analog intensity. With the default limit, a full diagonal has length `1` and a half-deflected cardinal direction has length `0.5`.
+`limitGamepadStickMagnitude(value, max = 1)` caps the length of a 2D vector while preserving its direction. Values at or below the limit retain their analog intensity, and the function can return the input object itself. Its return type is `Readonly<GamepadStick>`. With the default limit, a full diagonal has length `1` and a half-deflected cardinal direction has length `0.5`.
 
 ```ts
 import {

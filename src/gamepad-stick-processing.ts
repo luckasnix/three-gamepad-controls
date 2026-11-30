@@ -36,7 +36,7 @@ export type GamepadStick = {
  */
 export type GamepadStickTransform = (
   value: Readonly<GamepadStick>,
-) => GamepadStick;
+) => Readonly<GamepadStick>;
 
 /**
  * Pure, stateless transformation applied to a gamepad stick.
@@ -49,9 +49,9 @@ export type GamepadStickProcessor = {
    * Transforms one stick value.
    *
    * @param value - Input value from the previous processor.
-   * @returns Processed stick value.
+   * @returns A readonly stick that may be the input itself.
    */
-  process(value: Readonly<GamepadStick>): GamepadStick;
+  process(value: Readonly<GamepadStick>): Readonly<GamepadStick>;
 };
 
 /**
@@ -201,7 +201,7 @@ const createGamepadStickResult = (
   source: Readonly<GamepadStick>,
   x: number,
   y: number,
-): GamepadStick => {
+): Readonly<GamepadStick> => {
   const canonicalX = x === 0 ? 0 : x;
   const canonicalY = y === 0 ? 0 : y;
   if (
@@ -210,7 +210,7 @@ const createGamepadStickResult = (
     !Object.is(source.x, -0) &&
     !Object.is(source.y, -0)
   ) {
-    return source as GamepadStick;
+    return source;
   }
   return {
     x: canonicalX,
@@ -222,7 +222,7 @@ const createGamepadStickResult = (
 const scaleGamepadStick = (
   value: Readonly<GamepadStick>,
   scale: number,
-): GamepadStick =>
+): Readonly<GamepadStick> =>
   createGamepadStickResult(value, value.x * scale, value.y * scale);
 
 /**
@@ -254,7 +254,7 @@ const mapGamepadStickMagnitude = (
   value: Readonly<GamepadStick>,
   mapMagnitude: (magnitude: number) => number,
   inputUnit?: number,
-): GamepadStick => {
+): Readonly<GamepadStick> => {
   // Beyond the calibrated range only direction matters. Keep both components
   // representable even when a custom stage supplies an extreme diagonal.
   const unit =
@@ -283,13 +283,13 @@ const mapGamepadStickMagnitude = (
  *
  * @param value - Stick with finite components.
  * @param max - Maximum length, a finite non-negative number. Defaults to one.
- * @returns The limited stick with canonical zero components.
+ * @returns The limited stick with canonical zero components. May reuse `value`.
  * @throws RangeError if a component or the maximum is invalid.
  */
 export const limitGamepadStickMagnitude = (
   value: Readonly<GamepadStick>,
   max = 1,
-): GamepadStick => {
+): Readonly<GamepadStick> => {
   if (!Number.isFinite(max) || max < 0) {
     throw new RangeError("max must be a finite non-negative number");
   }
@@ -414,7 +414,7 @@ const createDeadzoneProcessor = (
       : magnitude;
   };
   return Object.freeze({
-    process: (value: Readonly<GamepadStick>): GamepadStick => {
+    process: (value: Readonly<GamepadStick>): Readonly<GamepadStick> => {
       if (mode === "axial") {
         return createGamepadStickResult(
           value,
@@ -441,7 +441,7 @@ const createResponseCurveProcessor = (
   const mapMagnitude = (magnitude: number): number =>
     applyGamepadResponseCurve(magnitude, curve);
   return Object.freeze({
-    process: (value: Readonly<GamepadStick>): GamepadStick => {
+    process: (value: Readonly<GamepadStick>): Readonly<GamepadStick> => {
       if (mode === "axial") {
         return createGamepadStickResult(
           value,
@@ -466,7 +466,7 @@ const createInversionProcessor = (
   const invertX = axis === "x" || axis === "both";
   const invertY = axis === "y" || axis === "both";
   return Object.freeze({
-    process: (value: Readonly<GamepadStick>): GamepadStick => {
+    process: (value: Readonly<GamepadStick>): Readonly<GamepadStick> => {
       const x = value.x === 0 ? 0 : invertX ? -value.x : value.x;
       const y = value.y === 0 ? 0 : invertY ? -value.y : value.y;
 
@@ -502,12 +502,12 @@ const createPipeline = (
   const append = (processor: GamepadStickProcessor): GamepadStickPipeline =>
     createPipeline(mode, [...pipelineProcessors, processor]);
   return Object.freeze({
-    process: (value: Readonly<GamepadStick>): GamepadStick => {
-      let processed: Readonly<GamepadStick> = value;
+    process: (value: Readonly<GamepadStick>): Readonly<GamepadStick> => {
+      let processed = value;
       for (const processor of pipelineProcessors) {
         processed = processor.process(processed);
       }
-      return processed as GamepadStick;
+      return processed;
     },
     deadzone: (
       threshold = DEFAULT_GAMEPAD_DEADZONE_THRESHOLD,

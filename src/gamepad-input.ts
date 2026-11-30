@@ -483,13 +483,13 @@ export class GamepadInput extends EventTarget {
    * @param xAxis - Horizontal axis index.
    * @param yAxis - Vertical axis index.
    * @param pipeline - Optional pipeline replacing the instance default.
-   * @returns Object containing processed `x` and `y` values.
+   * @returns The readonly stick returned by the selected pipeline.
    */
   public stick(
     xAxis: number,
     yAxis: number,
     pipeline?: GamepadStickPipeline,
-  ): GamepadStick {
+  ): Readonly<GamepadStick> {
     const x = this.#gamepad?.axes[xAxis] ?? 0;
     const y = this.#gamepad?.axes[yAxis] ?? 0;
     return (pipeline ?? this.#options.stickPipeline).process({

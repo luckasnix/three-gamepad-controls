@@ -211,7 +211,11 @@ export class GamepadPointerLockControls extends GamepadControls {
     this.#applyLook(look, deltaTime);
   }
 
-  #readStick({ xAxis, yAxis, pipeline }: GamepadStickBinding): GamepadStick {
+  #readStick({
+    xAxis,
+    yAxis,
+    pipeline,
+  }: GamepadStickBinding): Readonly<GamepadStick> {
     return this.gamepadInput.stick(xAxis, yAxis, pipeline);
   }
 
@@ -228,7 +232,7 @@ export class GamepadPointerLockControls extends GamepadControls {
     );
   }
 
-  #applyMovement(move: GamepadStick, deltaTime: number): void {
+  #applyMovement(move: Readonly<GamepadStick>, deltaTime: number): void {
     const { moveSpeed } = this.#options;
     // Stick-up is negative Y and moves the camera forward.
     if (move.y !== 0) {
@@ -239,7 +243,7 @@ export class GamepadPointerLockControls extends GamepadControls {
     }
   }
 
-  #applyLook(look: GamepadStick, deltaTime: number): void {
+  #applyLook(look: Readonly<GamepadStick>, deltaTime: number): void {
     const { lookSpeed } = this.#options;
     // PointerLockControls has no public rotate API. Apply yaw and pitch in YXZ order.
     const scale = lookSpeed * this.#controls.pointerSpeed * deltaTime * Math.PI;

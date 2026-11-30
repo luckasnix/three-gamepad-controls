@@ -584,6 +584,16 @@ describe("GamepadInput value reads", () => {
     },
   );
 
+  gamepadTest("returns the frozen object supplied by a stick transform", () => {
+    const result = Object.freeze({ x: 0.5, y: -0.25 });
+    const input = createInput({
+      stickPipeline: gamepadStickPipeline().transform(() => result),
+    });
+    polling.publishFrame([0, { axes: [0.25, -0.5] }]);
+    input.update();
+    expect(input.stick(0, 1)).toBe(result);
+  });
+
   gamepadTest("reads raw and calibrated travel from the same frame", () => {
     const raw = gamepadStickPipeline({ mode: "radial" });
     const calibrated = raw.deadzone(0.1, { rescale: true, maxInput: 0.9 });
