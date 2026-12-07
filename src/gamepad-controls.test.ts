@@ -103,7 +103,7 @@ describe("GamepadControls construction", () => {
     -1,
     0.5,
     MAX_GAMEPAD_INDEX + 1,
-  ])("rejects the invalid gamepad index $gamepadIndex", (gamepadIndex) => {
+  ])("rejects the invalid gamepad index %s", (gamepadIndex) => {
     expect(() => createControls({ gamepadIndex })).toThrow(
       new RangeError(
         `gamepadIndex must be an integer between ${MIN_GAMEPAD_INDEX} and ${MAX_GAMEPAD_INDEX}.`,

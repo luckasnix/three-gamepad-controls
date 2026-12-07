@@ -10,7 +10,6 @@ const nodeTests = [
 
 const vitestConfig = defineConfig({
   test: {
-    passWithNoTests: true,
     clearMocks: true,
     restoreMocks: true,
     unstubGlobals: true,
