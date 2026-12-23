@@ -67,18 +67,18 @@
     "@commitlint/config-conventional": "21.3.0",
     "@commitlint/types": "21.3.0",
     "@types/node": "26.6.12",
-    "@types/three": "0.187.0",
+    "@types/three": "0.188.0",
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-v8": "5.1.2",
     "husky": "9.1.7",
     "playwright": "1.66.1",
-    "three": "0.187.0",
+    "three": "0.188.0",
     "tsdown": "0.23.11",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   },
   "peerDependencies": {
-    "@types/three": "~0.187.0",
-    "three": "~0.187.0"
+    "@types/three": "~0.188.0",
+    "three": "~0.188.0"
   }
 }

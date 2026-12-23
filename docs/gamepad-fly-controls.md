@@ -57,6 +57,8 @@ Inherits all properties from [`GamepadControls`](./gamepad-controls.md#propertie
 
 Call `gamepadFlyControls.update(delta)` **before** `flyControls.update(delta)` with the same frame delta. The wrapper applies gamepad movement and rotation, then the native update adds keyboard/mouse input and publishes its `change` event with the final position and orientation.
 
+While the wrapper is installed, calling `flyControls.update()` without a delta passes zero seconds to the native control. Always pass the frame delta in seconds to `gamepadFlyControls.update(delta)`.
+
 With `autoForward` enabled, an applied backward gamepad displacement suppresses only the automatic forward contribution in the next native update. Partial stick deflection produces proportional backward movement. Manual forward and backward commands still add their native contribution, so holding the forward key can oppose gamepad backward movement. The wrapper never changes `autoForward` or clears keyboard/mouse state.
 
 Backward movement is determined after the movement pipeline and speed multipliers. Deadzone input, a pipeline that produces zero movement, zero movement gain, zero native movement speed, and zero delta do not request suppression. Strafe, vertical movement, look, and roll alone keep automatic forward movement active. The native initialization rules still apply: assigning `autoForward` alone may leave its cached movement vector unchanged until a native keyboard or pointer event refreshes it.

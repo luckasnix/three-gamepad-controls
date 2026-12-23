@@ -526,6 +526,18 @@ describe("GamepadFirstPersonControls frame ownership", () => {
 });
 
 describe("GamepadFirstPersonControls native adapter ownership", () => {
+  gamepadTest("uses zero seconds when the native delta is omitted", () => {
+    const native = createFirstPersonControls();
+    native.autoForward = true;
+    const update = vi.spyOn(native, "update");
+    createControls(native);
+    native.update();
+    expect(update).toHaveBeenCalledExactlyOnceWith(0);
+    expect(native.object.position.length()).toBe(0);
+    native.update(0.25);
+    expect(native.object.position.z).toBeCloseTo(-1);
+  });
+
   gamepadTest(
     "restores inherited update and ignores reuse after disposal",
     () => {
@@ -593,7 +605,7 @@ describe("GamepadFirstPersonControls native adapter ownership", () => {
       const descriptor = Object.getOwnPropertyDescriptor(native, "autoForward");
       let wrapper: GamepadFirstPersonControls;
       let first = true;
-      native.update = (dt) => {
+      native.update = (dt = 0) => {
         original.call(native, dt);
         if (!first) {
           return;

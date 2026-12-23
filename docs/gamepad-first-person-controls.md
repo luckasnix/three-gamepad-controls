@@ -67,6 +67,8 @@ Pausing the wrapper or disabling the native control freezes gamepad velocities. 
 
 Call `gamepadFirstPersonControls.update(delta)` **before** `firstPersonControls.update(delta)` with the same frame delta. An applied backward gamepad displacement suppresses only the automatic forward target in the next native update. With `dampingFactor = 1`, partial stick deflection produces proportional retreat, and neutral input resumes automatic movement if `autoForward` is still enabled. The native automatic movement follows the full look direction; gamepad retreat stays in the yaw-based XZ plane even when looking up or down.
 
+While the wrapper is installed, calling `firstPersonControls.update()` without a delta passes zero seconds to the native control. Always pass the frame delta in seconds to `gamepadFirstPersonControls.update(delta)`.
+
 The wrapper checks the filtered forward/backward displacement along the heading at the start of the frame. This includes inversions introduced by pipelines or gains. Reversing the stick can leave a few frames of retreat while the camera slows and changes direction. Strafe, climb and look have independent contributions.
 
 When the longitudinal target returns to zero, the wrapper ends residual retreat at 0.1% of its speed at release. At a constant factor of `0.1`, a straight retreat ends on the 66th neutral update. Strafe and climb continue independently. On that same frame the native control can resume automatic forward movement if `autoForward` is enabled.

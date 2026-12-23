@@ -337,6 +337,16 @@ describe("GamepadFlyControls frame ownership", () => {
 });
 
 describe("GamepadFlyControls native update ownership", () => {
+  gamepadTest("uses zero seconds when the native delta is omitted", () => {
+    const fly = createFlyControls();
+    const update = vi.spyOn(fly, "update");
+    createControls(fly);
+    fly.update();
+    expect(update).toHaveBeenCalledExactlyOnceWith(0);
+    expect(fly.object.position.length()).toBe(0);
+    expectQuaternionToBeCloseTo(fly.object.quaternion, new Quaternion());
+  });
+
   gamepadTest(
     "restores an inherited update and ignores reuse after disposal",
     () => {

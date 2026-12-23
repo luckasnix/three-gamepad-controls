@@ -330,6 +330,25 @@ describe("GamepadDragControls dragging", () => {
     },
   );
 
+  gamepadTest("updates drag depth when only the camera parent moves", () => {
+    const camera = createPerspectiveCamera();
+    const parent = new Group();
+    parent.add(camera);
+    camera.matrixAutoUpdate = false;
+    const dragFixture = createDragControls(camera);
+    const object = new Object3D();
+    const controls = createControls(dragFixture.controls);
+    grabObject(controls, dragFixture, object);
+
+    parent.position.z = 5;
+    polling.gamepads[0] = createGamepad(0, {
+      axes: [0, -1, 0, 0],
+      timestamp: 3,
+    });
+    controls.update(0.5);
+    expect(object.position.y).toBeCloseTo(15 * Math.tan(Math.PI / 6));
+  });
+
   gamepadTest("uses a unit viewport for an unknown camera type", () => {
     const camera = new Camera();
     camera.position.set(0, 0, 10);

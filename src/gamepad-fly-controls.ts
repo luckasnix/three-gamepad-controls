@@ -163,7 +163,7 @@ export class GamepadFlyControls extends GamepadControls {
       controls,
       "update",
     );
-    this.#nativeUpdate = (deltaTime) => this.#updateNative(deltaTime);
+    this.#nativeUpdate = (deltaTime = 0) => this.#updateNative(deltaTime);
     controls.update = this.#nativeUpdate;
   }
 
