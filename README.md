@@ -66,6 +66,7 @@ bun add -d @types/three # optional: for TypeScript projects
 | `0.185.x` | `0.23.x` |
 | `0.186.x` | `0.24.x`, `0.25.x` |
 | `0.187.x` | `0.26.x`, `0.27.x`, `0.28.x`, `0.29.x` |
+| `0.188.x` | `0.30.x` |
 
 ## 📖 Documentation
 
