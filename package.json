@@ -41,11 +41,11 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "26.13.1",
+      "version": "26.15.1",
       "onFail": "error"
     }
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
     "build": "tsc && tsdown",
     "type:check": "tsc --noEmit",
@@ -62,19 +62,19 @@
     "prepare": "husky"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
-    "@commitlint/cli": "21.2.4",
-    "@commitlint/config-conventional": "21.2.4",
-    "@commitlint/types": "21.2.3",
-    "@types/node": "24.19.4",
+    "@biomejs/biome": "2.6.11",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@commitlint/types": "21.3.0",
+    "@types/node": "26.6.12",
     "@types/three": "0.187.0",
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-v8": "5.1.2",
     "husky": "9.1.7",
-    "playwright": "1.65.1",
+    "playwright": "1.66.1",
     "three": "0.187.0",
-    "tsdown": "0.23.7",
-    "typescript": "7.0.2",
+    "tsdown": "0.23.11",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   },
   "peerDependencies": {
