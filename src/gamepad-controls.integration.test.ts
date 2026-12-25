@@ -3147,6 +3147,7 @@ const createProjectionScenario = (
     camera,
     cameraParent,
     mesh,
+    scene,
     origin,
     native,
     wrapper,
@@ -4412,6 +4413,63 @@ describe("effective camera projection", () => {
         1,
       );
       expect(native.dragging).toBe(true);
+    },
+  );
+
+  integrationTest(
+    "Drag resumes without accumulating movement while the parent is singular",
+    ({ cleanup, gamepadPolling }) => {
+      const scenario = createProjectionScenario(
+        "drag",
+        cleanup,
+        gamepadPolling,
+      );
+      const { mesh, scene, events, step } = scenario;
+      const parent = new Group();
+      scene.add(parent);
+      parent.add(mesh);
+      scenario.acquire();
+      step();
+
+      const position = mesh.position.clone();
+      const input = { axes: [1, 0, 0, 0] };
+      parent.scale.x = 0;
+      for (let frame = 0; frame < 2; frame++) {
+        step(input, 1 / 60);
+        expect(mesh.position).toEqual(position);
+        expect(events).toEqual(["start"]);
+      }
+
+      parent.scale.x = 1;
+      step(input, 1 / 60);
+      const reference = createProjectionScenario(
+        "drag",
+        cleanup,
+        gamepadPolling,
+      );
+      reference.acquire();
+      reference.step(input, 1 / 60);
+      expect(mesh.position).toEqual(reference.mesh.position);
+      expect(events).toEqual(["start", "move"]);
+    },
+  );
+
+  integrationTest(
+    "Drag discards a world position that overflows with finite input",
+    ({ cleanup, gamepadPolling }) => {
+      const scenario = createProjectionScenario(
+        "drag",
+        cleanup,
+        gamepadPolling,
+      );
+      scenario.acquire();
+      scenario.step({ axes: [Number.MAX_VALUE, 0, 0, 0] }, 1 / 60);
+      expect(scenario.mesh.position).toEqual(scenario.origin);
+      expect(scenario.events).toEqual(["start"]);
+
+      scenario.step({ axes: [1, 0, 0, 0] }, 1 / 60);
+      expect(scenario.projectedPosition().x).toBeCloseTo(2 / 60, 10);
+      expect(scenario.events).toEqual(["start", "move"]);
     },
   );
 

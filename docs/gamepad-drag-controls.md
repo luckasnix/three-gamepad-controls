@@ -50,6 +50,8 @@ Dragging moves in the camera-facing plane. With `dragSpeed: 1`, a processed hori
 
 Perspective movement uses the selected position's camera-space depth and the current projection, including zoom, aspect ratio, and `setViewOffset()` crops. Orthographic movement uses the projected viewport dimensions independently of depth. Crop offsets locate the view window; they are not added to the selected object's position. Camera world matrices, including parents, are refreshed before raycasting and movement. Dragging uses world-space view directions; rotation retains the native `DragControls` convention based on camera-local axes.
 
+If the parent's world matrix cannot be inverted (for example, because one scale component is zero), or if the new world or local position is non-finite, the wrapper skips translation for that frame. The object stays selected and keeps its local position. Translation resumes from the last valid world position without accumulating skipped input. Rotation still works and can emit `drag` on its own.
+
 The application must call `updateProjectionMatrix()` after directly changing `zoom`, `fov`, `aspect`, or other projection properties. The wrapper reads the published projection on every movement update, so changing zoom during a grab adjusts world-space speed without releasing or repositioning the selected object.
 
 ```ts

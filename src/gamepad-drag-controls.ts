@@ -94,6 +94,9 @@ type GroupLikeObject = Object3D & {
   isGroup?: boolean;
 };
 
+const isFinitePosition = ({ x, y, z }: Vector3): boolean =>
+  Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z);
+
 /**
  * Adds gamepad support to Three.js `DragControls`.
  *
@@ -107,6 +110,7 @@ export class GamepadDragControls extends GamepadControls {
   readonly #intersections: Intersection[];
   readonly #parentInverse: Matrix4;
   readonly #selectedWorldPosition: Vector3;
+  readonly #nextWorldPosition: Vector3;
   readonly #selectedLocalPosition: Vector3;
   readonly #cameraRight: Vector3;
   readonly #cameraUp: Vector3;
@@ -142,6 +146,7 @@ export class GamepadDragControls extends GamepadControls {
     this.#intersections = [];
     this.#parentInverse = new Matrix4();
     this.#selectedWorldPosition = new Vector3();
+    this.#nextWorldPosition = new Vector3();
     this.#selectedLocalPosition = new Vector3();
     this.#cameraRight = new Vector3();
     this.#cameraUp = new Vector3();
@@ -276,16 +281,11 @@ export class GamepadDragControls extends GamepadControls {
     }
     this.#updateDragCameraState();
     const scale = dragSpeed * deltaTime;
-    this.#selectedWorldPosition.addScaledVector(
-      this.#cameraRight,
-      dragX * this.#viewSize.x * scale,
-    );
-    this.#selectedWorldPosition.addScaledVector(
-      this.#cameraUp,
-      -dragY * this.#viewSize.y * scale,
-    );
-    this.#applySelectedWorldPosition(selected);
-    return true;
+    this.#nextWorldPosition
+      .copy(this.#selectedWorldPosition)
+      .addScaledVector(this.#cameraRight, dragX * this.#viewSize.x * scale)
+      .addScaledVector(this.#cameraUp, -dragY * this.#viewSize.y * scale);
+    return this.#applySelectedWorldPosition(selected);
   }
 
   /**
@@ -431,20 +431,32 @@ export class GamepadDragControls extends GamepadControls {
     return group;
   }
 
-  // Writes the accumulated world-space selected position back to the object.
-  #applySelectedWorldPosition(selected: Object3D): void {
-    if (selected.parent === null) {
-      selected.position.copy(this.#selectedWorldPosition);
-      selected.updateMatrixWorld();
-      return;
+  // Advance the world-space reference only when the local position is valid.
+  #applySelectedWorldPosition(selected: Object3D): boolean {
+    const worldPosition = this.#nextWorldPosition;
+    if (!isFinitePosition(worldPosition)) {
+      return false;
     }
-    selected.parent.updateWorldMatrix(true, false);
-    this.#parentInverse.copy(selected.parent.matrixWorld).invert();
-    this.#selectedLocalPosition
-      .copy(this.#selectedWorldPosition)
-      .applyMatrix4(this.#parentInverse);
-    selected.position.copy(this.#selectedLocalPosition);
+    let localPosition = worldPosition;
+    const { parent } = selected;
+    if (parent !== null) {
+      parent.updateWorldMatrix(true, false);
+      const determinant = parent.matrixWorld.determinant();
+      if (determinant === 0 || !Number.isFinite(determinant)) {
+        return false;
+      }
+      this.#parentInverse.copy(parent.matrixWorld).invert();
+      localPosition = this.#selectedLocalPosition
+        .copy(worldPosition)
+        .applyMatrix4(this.#parentInverse);
+      if (!isFinitePosition(localPosition)) {
+        return false;
+      }
+    }
+    selected.position.copy(localPosition);
+    this.#selectedWorldPosition.copy(worldPosition);
     selected.updateMatrixWorld();
+    return true;
   }
 
   // Preserves the native rotation convention based on the camera's local axes.

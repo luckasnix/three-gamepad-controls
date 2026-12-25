@@ -330,6 +330,128 @@ describe("GamepadDragControls dragging", () => {
     },
   );
 
+  for (const projection of ["perspective", "orthographic"]) {
+    gamepadTest.for([
+      { dragSpeed: 0, delta: 0 },
+      { dragSpeed: 0, delta: 1 / 60 },
+      { dragSpeed: 1, delta: 0 },
+      { dragSpeed: 1, delta: 1 / 60 },
+    ])(
+      `keeps the selection under zero X scale (${projection}, speed $dragSpeed, delta $delta)`,
+      ({ dragSpeed, delta }) => {
+        const camera =
+          projection === "perspective"
+            ? createPerspectiveCamera()
+            : new OrthographicCamera(-2, 2, 1, -1);
+        const dragFixture = createDragControls(camera);
+        const controls = createControls(dragFixture.controls, { dragSpeed });
+        const parent = new Group();
+        const object = new Object3D();
+        object.position.set(1, 2, -3);
+        parent.add(object);
+        grabObject(controls, dragFixture, object);
+        const position = object.position.clone();
+
+        parent.scale.x = 0;
+        polling.publishFrame([0, { axes: [1, 0, 0, 0] }]);
+        controls.update(delta);
+        expect(object.position).toEqual(position);
+        expect(eventTypes(dragFixture.controls)).toEqual([
+          "hoveron",
+          "dragstart",
+        ]);
+
+        polling.publishFrame([0, { buttons: createGamepadButtons([0, true]) }]);
+        controls.update(1 / 60);
+        expect(dragFixture.controls.dispatchEvent).toHaveBeenLastCalledWith({
+          type: "dragend",
+          object,
+        });
+      },
+    );
+  }
+
+  gamepadTest.for([
+    { name: "zero Y scale", scale: new Vector3(1, 0, 1) },
+    { name: "zero Z scale", scale: new Vector3(1, 1, 0) },
+    {
+      name: "determinant overflow",
+      scale: new Vector3(Number.MAX_VALUE, 2, 1),
+    },
+    { name: "local position overflow", scale: new Vector3(1e-308, 1, 1) },
+  ])(
+    "discards translation on $name and resumes from the last valid position",
+    ({ scale }) => {
+      const dragFixture = createDragControls(
+        new OrthographicCamera(-3, 3, 2, -2),
+      );
+      const controls = createControls(dragFixture.controls);
+      const parent = new Group();
+      const object = new Object3D();
+      parent.add(object);
+      object.position.x = 2;
+      grabObject(controls, dragFixture, object);
+      const move = () => {
+        polling.publishFrame([0, { axes: [1, 0, 0, 0] }]);
+        controls.update(1 / 60);
+      };
+      move();
+      const position = object.position.clone();
+      parent.scale.copy(scale);
+      move();
+      expect(object.position).toEqual(position);
+      expect(eventTypes(dragFixture.controls)).toEqual([
+        "hoveron",
+        "dragstart",
+        "drag",
+      ]);
+
+      parent.scale.setScalar(1);
+      move();
+      expect(object.position.x).toBeCloseTo(2.2, 10);
+    },
+  );
+
+  gamepadTest("accepts a small, invertible reflected parent scale", () => {
+    const dragFixture = createDragControls(
+      new OrthographicCamera(-3, 3, 2, -2),
+    );
+    const controls = createControls(dragFixture.controls);
+    const parent = new Group();
+    const object = new Object3D();
+    parent.add(object);
+    grabObject(controls, dragFixture, object);
+    parent.scale.x = -1e-20;
+    polling.publishFrame([0, { axes: [1, 0, 0, 0] }]);
+    controls.update(1 / 60);
+    expect(object.position.x).toBeLessThan(0);
+    expect(object.getWorldPosition(new Vector3()).x).toBeCloseTo(0.1, 10);
+  });
+
+  gamepadTest(
+    "still rotates once when a singular parent blocks translation",
+    () => {
+      const dragFixture = createDragControls();
+      const controls = createControls(dragFixture.controls);
+      const parent = new Group();
+      const object = new Object3D();
+      parent.add(object);
+      grabObject(controls, dragFixture, object);
+      const position = object.position.clone();
+      const rotation = object.quaternion.clone();
+      parent.scale.x = 0;
+      polling.publishFrame([0, { axes: [1, 0, 1, 0] }]);
+      controls.update(1 / 60);
+      expect(object.position).toEqual(position);
+      expect(object.quaternion.angleTo(rotation)).toBeCloseTo(Math.PI / 30, 10);
+      expect(eventTypes(dragFixture.controls)).toEqual([
+        "hoveron",
+        "dragstart",
+        "drag",
+      ]);
+    },
+  );
+
   gamepadTest("updates drag depth when only the camera parent moves", () => {
     const camera = createPerspectiveCamera();
     const parent = new Group();
