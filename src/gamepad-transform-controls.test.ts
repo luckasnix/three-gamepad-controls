@@ -193,6 +193,17 @@ gamepadTest.afterEach(() => {
 });
 
 describe("GamepadTransformControls construction", () => {
+  gamepadTest("removes the native mouseDown listener on disposal", () => {
+    const { controls } = createTransformControls();
+    const add = vi.spyOn(controls, "addEventListener");
+    const wrapper = createControls(controls);
+    const listener = add.mock.calls.find(([type]) => type === "mouseDown")?.[1];
+    expect(listener).toBeDefined();
+    const remove = vi.spyOn(controls, "removeEventListener");
+    wrapper.dispose();
+    expect(remove).toHaveBeenCalledWith("mouseDown", listener);
+  });
+
   gamepadTest("forwards gamepad selection options to the base controls", () => {
     const transformFixture = createTransformControls();
     expect(() =>

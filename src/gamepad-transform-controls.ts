@@ -11,6 +11,7 @@ import {
 } from "./gamepad-controls.ts";
 import {
   DEFAULT_GAMEPAD_STICK_PIPELINE,
+  type GamepadStick,
   type GamepadStickBinding,
   type GamepadStickBindingOptions,
   resolveGamepadStickBinding,
@@ -405,16 +406,43 @@ export class GamepadTransformControls extends GamepadControls {
     );
     const neutral = transform.x === 0 && transform.y === 0;
     this.#reconcileSegment();
+
+    // Native disable blocks commands, but polling still observes pointer drags.
+    if (controls.dragging && this.#segment === null) {
+      this.#needsNeutral = !neutral;
+      return;
+    }
     if (neutral) {
       this.#needsNeutral = false;
     }
-    if (!this.#canApplyInput()) {
-      return;
-    }
 
-    // A native pointer drag is not a gamepad session.
-    if (controls.dragging && this.#segment === null) {
-      this.#needsNeutral = !neutral;
+    const pointerRevision = this.#pointerRevision;
+    try {
+      this.#applyInput(deltaTime, neutral ? null : transform);
+    } finally {
+      // A callback can start a pointer drag and interrupt the rest of this frame.
+      if (
+        !neutral &&
+        this.#pointerRevision !== pointerRevision &&
+        controls.dragging
+      ) {
+        this.#needsNeutral = true;
+      }
+    }
+  }
+
+  /**
+   * Applies button commands and movement while the gamepad retains control.
+   *
+   * @param deltaTime - Seconds since the last frame.
+   * @param transform - Processed stick input, or `null` for a neutral sample.
+   */
+  #applyInput(
+    deltaTime: number,
+    transform: Readonly<GamepadStick> | null,
+  ): void {
+    const controls = this.#controls;
+    if (!this.#canApplyInput()) {
       return;
     }
 
@@ -434,7 +462,7 @@ export class GamepadTransformControls extends GamepadControls {
       this.#endTransform(true);
       return;
     }
-    if (neutral) {
+    if (transform === null) {
       this.#endTransform(false);
       return;
     }

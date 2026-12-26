@@ -2438,16 +2438,95 @@ describe("permission transitions and native state", () => {
     },
   );
 
+  integrationTest.for(["native disable", "axis-changed", "mouseUp"] as const)(
+    "Transform requires neutral input after pointer takeover during %s",
+    (trigger, { cleanup, gamepadPolling }) => {
+      const scenario = createScenario("transform", cleanup, gamepadPolling);
+      const controls = scenario.nativeControls as TransformControls;
+      const held = { axes: [1, trigger === "mouseUp" ? -1 : 0, 0, 0] };
+      const startPointer = () => {
+        scenario.syncMatrices();
+        controls.pointerDown(transformPointer(0, 0));
+      };
+      if (trigger === "native disable") {
+        controls.axis = "X";
+        startPointer();
+        controls.enabled = false;
+        scenario.step(held);
+        controls.enabled = true;
+      } else {
+        if (trigger === "mouseUp") {
+          scenario.step({ axes: [1, 0, 0, 0] });
+          controls.showX = false;
+        }
+        const takeOver = () => {
+          controls.removeEventListener(trigger, takeOver);
+          if (trigger === "mouseUp") {
+            controls.axis = "Y";
+            controls.dragging = false;
+          }
+          startPointer();
+        };
+        controls.addEventListener(trigger, takeOver);
+        cleanup.add("listener", () =>
+          controls.removeEventListener(trigger, takeOver),
+        );
+        scenario.step(held);
+      }
+      expect(controls.axis).toBe(trigger === "mouseUp" ? "Y" : "X");
+      expect(controls.dragging).toBe(true);
+      controls.pointerUp(transformPointer(0, 0));
+      const afterPointer = pose(scenario.mesh);
+      const down = vi.fn();
+      controls.addEventListener("mouseDown", down);
+      cleanup.add("listener", () =>
+        controls.removeEventListener("mouseDown", down),
+      );
+
+      scenario.step(held);
+      scenario.step(held);
+      expect(down).not.toHaveBeenCalled();
+      expect(controls.dragging).toBe(false);
+      expectPose(scenario.mesh, afterPointer);
+
+      scenario.step();
+      scenario.step(held);
+      expect(down).toHaveBeenCalledOnce();
+      expect(controls.dragging).toBe(true);
+      expect(scenario.mesh.position).not.toEqual(afterPointer.position);
+    },
+  );
+
   integrationTest(
-    "Transform can acquire after observing neutral input during a pointer drag",
+    "Transform does not observe stick input during a wrapper pause",
     ({ cleanup, gamepadPolling }) => {
+      const scenario = createScenario("transform", cleanup, gamepadPolling);
+      const controls = scenario.nativeControls as TransformControls;
+      controls.axis = "X";
+      scenario.syncMatrices();
+      controls.pointerDown(transformPointer(0, 0));
+      scenario.wrapper.enabled = false;
+      gamepadPolling.getGamepads.mockClear();
+      scenario.step(scenario.active);
+      expect(gamepadPolling.getGamepads).not.toHaveBeenCalled();
+      controls.pointerUp(transformPointer(0, 0));
+      scenario.wrapper.enabled = true;
+      scenario.step(scenario.active);
+      expect(controls.dragging).toBe(true);
+      expectPose(scenario.mesh, scenario.expected);
+    },
+  );
+
+  integrationTest.for([0, 0.01])(
+    "Transform can acquire after observing neutral input (stick X = %s) during a pointer drag",
+    (x, { cleanup, gamepadPolling }) => {
       const scenario = createScenario("transform", cleanup, gamepadPolling);
       const controls = scenario.nativeControls as TransformControls;
       controls.axis = "Y";
       scenario.syncMatrices();
       controls.pointerDown(transformPointer(0, 0));
       scenario.step(scenario.active);
-      scenario.step();
+      scenario.step({ axes: [x, 0, 0, 0] });
       controls.pointerUp(transformPointer(0, 0));
       scenario.step(scenario.active);
       expect(controls.dragging).toBe(true);
