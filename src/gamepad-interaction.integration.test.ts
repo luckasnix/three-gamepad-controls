@@ -707,6 +707,40 @@ const expectOrbitDestination = (
   expect(actual.types()).toEqual(expected.types());
 };
 
+interactionTest(
+  "Map pans and orbits independently with an undefined pan axis",
+  ({ cleanup, gamepadPolling }) => {
+    const actual = createOrbitScenario("map", cleanup, 0, "perspective", {
+      panStick: { xAxis: undefined },
+    });
+    const reference = createOrbitScenario("map", cleanup, 3, "perspective", {
+      panStick: {},
+    });
+    actual.native.autoRotate = true;
+    const update = (axes: number[]) => {
+      gamepadPolling.publishFrame([0, { axes }], [3, { axes }]);
+      actual.update(1 / 60);
+      reference.update(1 / 60);
+      expectOrbitDestination(actual, reference);
+    };
+
+    const initialTarget = actual.native.target.clone();
+    const initialRotation = actual.camera.quaternion.clone();
+    update([1, 0, 0, 0]);
+    expect(actual.native.target.distanceTo(initialTarget)).toBeGreaterThan(0);
+    expect(actual.camera.quaternion.angleTo(initialRotation)).toBeLessThan(
+      1e-7,
+    );
+
+    const pannedTarget = actual.native.target.clone();
+    update([0, 0, 1, 0]);
+    expect(actual.native.target.distanceTo(pannedTarget)).toBeLessThan(1e-8);
+    expect(actual.camera.quaternion.angleTo(initialRotation)).toBeGreaterThan(
+      1e-5,
+    );
+  },
+);
+
 for (const kind of ["orbit", "map"] as const) {
   for (const projection of ["perspective", "orthographic"] as const) {
     interactionTest.for([false, true])(

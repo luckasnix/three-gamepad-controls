@@ -5,17 +5,22 @@ import {
   GamepadOrbitControls,
   type GamepadOrbitControlsOptions,
 } from "./gamepad-orbit-controls.ts";
+import {
+  DEFAULT_GAMEPAD_STICK_PIPELINE,
+  type GamepadStickBinding,
+  resolveGamepadStickBinding,
+} from "./gamepad-stick-processing.ts";
 
-// Binding overrides: left stick pans and right stick orbits.
-const DEFAULT_MAP_OPTIONS: Partial<GamepadOrbitControlsOptions> = {
-  panStick: {
-    xAxis: GAMEPAD_AXIS.LeftX,
-    yAxis: GAMEPAD_AXIS.LeftY,
-  },
-  rotateStick: {
-    xAxis: GAMEPAD_AXIS.RightX,
-    yAxis: GAMEPAD_AXIS.RightY,
-  },
+const DEFAULT_PAN_STICK: GamepadStickBinding = {
+  xAxis: GAMEPAD_AXIS.LeftX,
+  yAxis: GAMEPAD_AXIS.LeftY,
+  pipeline: DEFAULT_GAMEPAD_STICK_PIPELINE,
+};
+
+const DEFAULT_ROTATE_STICK: GamepadStickBinding = {
+  xAxis: GAMEPAD_AXIS.RightX,
+  yAxis: GAMEPAD_AXIS.RightY,
+  pipeline: DEFAULT_GAMEPAD_STICK_PIPELINE,
 };
 
 /**
@@ -39,16 +44,15 @@ export class GamepadMapControls extends GamepadOrbitControls {
     options?: Partial<GamepadOrbitControlsOptions>,
   ) {
     super(controls, {
-      ...DEFAULT_MAP_OPTIONS,
       ...options,
-      panStick: {
-        ...DEFAULT_MAP_OPTIONS.panStick,
-        ...options?.panStick,
-      },
-      rotateStick: {
-        ...DEFAULT_MAP_OPTIONS.rotateStick,
-        ...options?.rotateStick,
-      },
+      panStick: resolveGamepadStickBinding(
+        DEFAULT_PAN_STICK,
+        options?.panStick,
+      ),
+      rotateStick: resolveGamepadStickBinding(
+        DEFAULT_ROTATE_STICK,
+        options?.rotateStick,
+      ),
     });
   }
 }

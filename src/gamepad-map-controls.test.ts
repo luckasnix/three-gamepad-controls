@@ -112,6 +112,41 @@ describe("GamepadMapControls construction", () => {
 });
 
 describe("GamepadMapControls default bindings", () => {
+  gamepadTest.for([
+    {},
+    { panStick: undefined, rotateStick: undefined },
+    { panStick: { xAxis: undefined } },
+    { panStick: { yAxis: undefined } },
+    { rotateStick: { xAxis: undefined } },
+    { rotateStick: { yAxis: undefined } },
+    {
+      panStick: { xAxis: undefined, yAxis: undefined },
+      rotateStick: { xAxis: undefined, yAxis: undefined },
+    },
+  ])("keeps each Map axis independent with %o", (options) => {
+    const map = createMapControls();
+    const controls = createControls(map.controls, options);
+    const delta = 1 / 60;
+    const pan = 500 * delta;
+    const angle = Math.PI * delta;
+    for (const frame of [
+      { axes: [1, 0, 0, 0], pan: [[pan, 0]] },
+      { axes: [0, 1, 0, 0], pan: [[0, pan]] },
+      { axes: [0, 0, 1, 0], rotateLeft: [[angle]] },
+      { axes: [0, 0, 0, 1], rotateUp: [[angle]] },
+    ]) {
+      const { axes } = frame;
+      polling.publishFrame([0, { axes }]);
+      controls.update(delta);
+      expect(map.pan.mock.calls).toEqual(frame.pan ?? []);
+      expect(map.rotateLeft.mock.calls).toEqual(frame.rotateLeft ?? []);
+      expect(map.rotateUp.mock.calls).toEqual(frame.rotateUp ?? []);
+      expect(map.dollyIn).not.toHaveBeenCalled();
+      expect(map.dollyOut).not.toHaveBeenCalled();
+      vi.clearAllMocks();
+    }
+  });
+
   gamepadTest(
     "uses the left stick to pan, right stick to rotate, and triggers to dolly",
     () => {
@@ -151,6 +186,37 @@ describe("GamepadMapControls default bindings", () => {
 });
 
 describe("GamepadMapControls options", () => {
+  gamepadTest("replaces the default pipeline without changing the axes", () => {
+    const map = createMapControls();
+    const pipeline = { process: (value: Readonly<GamepadStick>) => value };
+    const controls = createControls(map.controls, {
+      panStick: { pipeline },
+      rotateStick: { pipeline },
+    });
+    polling.publishFrame([0, { axes: [0.05, -0.04, 0.03, -0.02] }]);
+    controls.update(0.1);
+    expect(map.pan).toHaveBeenCalledExactlyOnceWith(2.5, -2);
+    expect(map.rotateLeft).toHaveBeenCalledExactlyOnceWith(
+      expect.closeTo(0.003 * Math.PI, 10),
+    );
+    expect(map.rotateUp).toHaveBeenCalledExactlyOnceWith(
+      expect.closeTo(-0.002 * Math.PI, 10),
+    );
+  });
+
+  gamepadTest("preserves explicit axis zero and nonstandard axes", () => {
+    const map = createMapControls();
+    const controls = createControls(map.controls, {
+      panStick: { xAxis: 4, yAxis: undefined },
+      rotateStick: { xAxis: 0, yAxis: undefined },
+    });
+    polling.publishFrame([0, { axes: [1, 0, 0, 0, -1] }]);
+    controls.update(1 / 60);
+    expect(map.pan).toHaveBeenCalledExactlyOnceWith(-500 / 60, 0);
+    expect(map.rotateLeft).toHaveBeenCalledExactlyOnceWith(Math.PI / 60);
+    expect(map.rotateUp).not.toHaveBeenCalled();
+  });
+
   gamepadTest("applies custom speeds, buttons, and button dead zone", () => {
     const mapFixture = createMapControls();
     const controls = createControls(mapFixture.controls, {

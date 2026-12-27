@@ -44,7 +44,7 @@ Every binding is remappable via the `options` parameter.
 
 Native speeds multiply the corresponding wrapper options, exactly as in Orbit. Zero effective speed blocks that action.
 
-Each stick binding accepts optional `xAxis`, `yAxis`, and `pipeline` fields and merges them independently with the Map-specific action default. Overriding only the pipeline therefore keeps left-stick pan and right-stick rotation. Pipelines do not process dolly triggers. See [Stick Processing](./gamepad-stick-processing.md).
+Each stick binding accepts optional `xAxis`, `yAxis`, and `pipeline` fields. Each field you omit or set to `undefined` keeps its Map default. For example, `panStick: { xAxis: undefined }` still uses the left stick's horizontal axis. Setting only `pipeline` replaces the default processing and keeps both axes for that action. Pipelines do not process dolly triggers. See [Stick Processing](./gamepad-stick-processing.md).
 
 ## Properties
 
