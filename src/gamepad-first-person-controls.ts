@@ -516,7 +516,10 @@ export class GamepadFirstPersonControls extends GamepadControls {
       controls.lookVertical ? -lookY * actualLookSpeed * verticalLookRatio : 0,
       controls.dampingFactor,
     );
-    if (this.#latVelocity === 0 && this.#lonVelocity === 0) {
+    if (
+      deltaTime === 0 ||
+      (this.#latVelocity === 0 && this.#lonVelocity === 0)
+    ) {
       return;
     }
     let { lat, lon } = orientation;

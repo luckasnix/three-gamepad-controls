@@ -1506,6 +1506,7 @@ describe("FirstPerson auto-forward composition", () => {
     "dispose",
     "replace object",
     "neutral",
+    "zero wrapper delta",
     "zero native delta",
   ] as const)(
     "releases pending suppression on %s",
@@ -1533,6 +1534,9 @@ describe("FirstPerson auto-forward composition", () => {
       } else if (action === "neutral") {
         gamepadPolling.publishFrame([0]);
         scenario.wrapper.update(0.25);
+      } else if (action === "zero wrapper delta") {
+        gamepadPolling.publishFrame([0, { axes: [0, 1, 0, 0] }]);
+        scenario.wrapper.update(0);
       }
       const object = scenario.controls.object;
       const before = object.position.z;

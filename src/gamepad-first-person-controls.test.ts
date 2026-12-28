@@ -357,6 +357,59 @@ describe("GamepadFirstPersonControls movement", () => {
   });
 });
 
+describe("GamepadFirstPersonControls zero delta", () => {
+  for (const pose of ["constrained", "rolled", "nearly vertical"]) {
+    gamepadTest.each([
+      { input: "look", axes: [0, 0, 1, 0] },
+      { input: "movement and look", axes: [1, 1, 1, 1] },
+    ])(`preserves a ${pose} camera with $input input`, ({ axes }) => {
+      const native = createFirstPersonControls();
+      const camera = native.object;
+      if (pose === "constrained") {
+        native.constrainVertical = true;
+        native.verticalMin = 0;
+        native.verticalMax = Math.PI / 2;
+      } else if (pose === "rolled") {
+        camera.rotateZ(0.5);
+      } else {
+        camera.position.set(0, 0, 10);
+        native.lookAt(0, 100, 9);
+      }
+      const wrapper = createControls(native);
+      const position = camera.position.clone();
+      const quaternion = camera.quaternion.clone();
+      const { _lat, _lon } = native;
+
+      polling.publishFrame([0, { axes }]);
+      wrapper.update(0);
+
+      expect(camera.position).toEqual(position);
+      expect(camera.quaternion.equals(quaternion)).toBe(true);
+      expect(native._lat).toBe(_lat);
+      expect(native._lon).toBe(_lon);
+    });
+  }
+
+  gamepadTest("advances movement and look damping without moving", () => {
+    const native = createFirstPersonControls();
+    native.dampingFactor = 0.5;
+    const wrapper = createControls(native);
+    const axes = [0, 1, 1, 0];
+    const position = native.object.position.clone();
+    const lon = native._lon;
+
+    polling.publishFrame([0, { axes }]);
+    wrapper.update(0);
+    expect(native.object.position).toEqual(position);
+    expect(native._lon).toBe(lon);
+
+    polling.publishFrame([0, { axes }]);
+    wrapper.update(0.1);
+    expect(native.object.position.distanceTo(position)).toBeCloseTo(0.3, 12);
+    expect(native._lon - lon).toBeCloseTo(-13.5, 12);
+  });
+});
+
 describe("GamepadFirstPersonControls frame ownership", () => {
   gamepadTest.each([
     "wrapper pause",
