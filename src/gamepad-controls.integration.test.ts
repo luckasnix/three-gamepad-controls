@@ -2679,10 +2679,16 @@ describe("permission transitions and native state", () => {
       controls.axis = "Y";
       scenario.syncMatrices();
       controls.pointerDown(transformPointer(0, 0));
-      scenario.step({
+      const held = {
         axes: [0.5, 0, 0, 0],
-        buttons: createGamepadButtons([1, true], [3, true], [9, true]),
-      });
+        buttons: createGamepadButtons(
+          [0, true],
+          [1, true],
+          [3, true],
+          [9, true],
+        ),
+      };
+      scenario.step(held);
       expect(controls.axis).toBe("Y");
       expect(controls.mode).toBe("translate");
       expect(controls.space).toBe("world");
@@ -2691,10 +2697,7 @@ describe("permission transitions and native state", () => {
       expect(scenario.mesh.position.y).toBeGreaterThan(0);
       controls.pointerUp(transformPointer(0.2, 0));
       const afterPointer = pose(scenario.mesh);
-      scenario.step({
-        axes: [0.5, 0, 0, 0],
-        buttons: createGamepadButtons([1, true], [3, true], [9, true]),
-      });
+      scenario.step(held);
       expectPose(scenario.mesh, afterPointer);
       expect(controls.dragging).toBe(false);
       expect(controls.mode).toBe("translate");
@@ -2764,7 +2767,7 @@ describe("permission transitions and native state", () => {
     },
   );
 
-  integrationTest.for([3, 12, 2])(
+  integrationTest.for([3, 12, 2, 0])(
     "Transform requires a fresh press for button %i observed while disabled",
     (button, { cleanup, gamepadPolling }) => {
       const scenario = createScenario("transform", cleanup, gamepadPolling);
@@ -2774,6 +2777,7 @@ describe("permission transitions and native state", () => {
         space: controls.space,
         axis: controls.axis,
       });
+      controls.axis = "Z";
       const initial = selection();
       const input = { buttons: createGamepadButtons([button, true]) };
       controls.enabled = false;

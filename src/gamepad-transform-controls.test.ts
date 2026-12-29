@@ -258,6 +258,76 @@ describe("GamepadTransformControls mode and axis selection", () => {
     expect(transformFixture.controls.axis).toBe("Z");
   });
 
+  gamepadTest.for(
+    (["translate", "rotate", "scale"] as const).flatMap((mode) =>
+      (["X", "Y", "Z"] as const).map((axis) => ({ mode, axis })),
+    ),
+  )(
+    "restores $axis when reselecting or returning to $mode",
+    ({ mode, axis }, { onTestFinished }) => {
+      const { controls, mouseDown, mouseUp } = createTransformControls();
+      const wrapper = createControls(controls);
+      selectAxis(wrapper, mode, axis);
+      updateInput(wrapper);
+      const external = axis === "X" ? "Y" : "X";
+      controls.axis = external;
+      updateInput(wrapper);
+      expect(controls.axis).toBe(external);
+
+      const modeChanged = vi.fn();
+      const axisChanged = vi.fn();
+      controls.addEventListener("mode-changed", modeChanged);
+      controls.addEventListener("axis-changed", axisChanged);
+      onTestFinished(() => {
+        controls.removeEventListener("mode-changed", modeChanged);
+        controls.removeEventListener("axis-changed", axisChanged);
+      });
+      const buttons = createGamepadButtons([DEFAULT_BUTTONS[mode], true]);
+      updateInput(wrapper, { buttons });
+      expect(controls.axis).toBe(axis);
+      expect(axisChanged).toHaveBeenCalledOnce();
+      expect(modeChanged).not.toHaveBeenCalled();
+
+      controls.axis = external;
+      updateInput(wrapper, { buttons });
+      expect(controls.axis).toBe(external);
+      selectAxis(wrapper, mode === "rotate" ? "translate" : "rotate", external);
+      selectMode(wrapper, mode);
+      expect(controls.axis).toBe(axis);
+      expect(modeChanged).toHaveBeenCalledTimes(2);
+      expect(controls.dragging).toBe(false);
+      expect(mouseDown).not.toHaveBeenCalled();
+      expect(mouseUp).not.toHaveBeenCalled();
+    },
+  );
+
+  gamepadTest(
+    "keeps the reset origin when reselecting the active mode and axis",
+    () => {
+      const { controls, mouseDown, mouseUp, object } =
+        createTransformControls();
+      const wrapper = createControls(controls);
+      const axes = [1, 0, 0, 0];
+      const origin = object.position.clone();
+      updateInput(wrapper, { axes });
+      const setMode = vi.spyOn(controls, "setMode");
+      updateInput(wrapper, {
+        axes,
+        buttons: createGamepadButtons([DEFAULT_BUTTONS.translate, true]),
+      });
+      expect(setMode).not.toHaveBeenCalled();
+      expect(object.position.x).toBeGreaterThan(origin.x);
+      updateInput(wrapper, {
+        axes,
+        buttons: createGamepadButtons([DEFAULT_BUTTONS.reset, true]),
+        deltaTime: 0,
+      });
+      expect(object.position).toEqual(origin);
+      expect(mouseDown).toHaveBeenCalledOnce();
+      expect(mouseUp).not.toHaveBeenCalled();
+    },
+  );
+
   gamepadTest("toggles between world and local transform space", () => {
     const transformFixture = createTransformControls();
     const controls = createControls(transformFixture.controls);
@@ -398,6 +468,22 @@ describe("GamepadTransformControls explicit visibility", () => {
     },
   );
 
+  gamepadTest(
+    "restores a visible plane and falls back when it is hidden",
+    () => {
+      const { controls } = createTransformControls();
+      const wrapper = createControls(controls);
+      selectAxis(wrapper, "translate", "XY");
+      controls.axis = "Z";
+      selectMode(wrapper, "translate");
+      expect(controls.axis).toBe("XY");
+      controls.showXY = false;
+      controls.axis = "Z";
+      selectMode(wrapper, "translate");
+      expect(controls.axis).toBe("X");
+    },
+  );
+
   gamepadTest.for(["translate", "rotate", "scale"] as const)(
     "keeps %s neutral when every axis is explicitly hidden",
     (mode) => {
@@ -410,7 +496,7 @@ describe("GamepadTransformControls explicit visibility", () => {
       fixture.controls.axis = "X";
       updateInput(wrapper);
       expect(fixture.controls.axis).toBe("X");
-      for (const button of [15, 12, 14, 13, 4, 5]) {
+      for (const button of [DEFAULT_BUTTONS[mode], 15, 12, 14, 13, 4, 5]) {
         fixture.controls.axis = "X";
         pressButton(wrapper, button);
         expect(fixture.controls.axis).toBeNull();
@@ -453,6 +539,30 @@ describe("GamepadTransformControls explicit visibility", () => {
       updateInput(wrapper, { axes: [1, -1] });
       expect(fixture.controls.axis).toBe("Y");
       expect(fixture.object.position.y).toBeGreaterThan(0);
+    },
+  );
+
+  gamepadTest(
+    "rechecks the remembered axis after mouseUp hides it during reselection",
+    ({ onTestFinished }) => {
+      const { controls, mouseDown, mouseUp } = createTransformControls();
+      const wrapper = createControls(controls);
+      const axes = [1, -1, 0, 0];
+      updateInput(wrapper, { axes });
+      expect(controls.axis).toBe("X");
+      controls.axis = "Z";
+      const hide = () => {
+        controls.showX = false;
+      };
+      controls.addEventListener("mouseUp", hide);
+      onTestFinished(() => controls.removeEventListener("mouseUp", hide));
+      updateInput(wrapper, {
+        axes,
+        buttons: createGamepadButtons([DEFAULT_BUTTONS.translate, true]),
+      });
+      expect(controls.axis).toBe("Y");
+      expect(mouseUp).toHaveBeenCalledOnce();
+      expect(mouseDown).toHaveBeenCalledTimes(2);
     },
   );
 
@@ -713,7 +823,10 @@ describe("GamepadTransformControls interaction lifecycle", () => {
       fixture.controls.axis = "Y";
       updateInput(wrapper, {
         axes: [1, 0],
-        buttons: createGamepadButtons([15, true]),
+        buttons: createGamepadButtons(
+          [DEFAULT_BUTTONS.translate, true],
+          [DEFAULT_BUTTONS.axisX, true],
+        ),
       });
       expect(fixture.controls.axis).toBe("X");
       expect(fixture.object.position.x).toBeGreaterThan(0);
@@ -780,21 +893,27 @@ describe("GamepadTransformControls interaction lifecycle", () => {
     },
   );
 
-  gamepadTest.for(["mode-changed", "space-changed"] as const)(
-    "stops later buttons when %s changes selection",
-    (event) => {
+  gamepadTest.for([
+    { event: "mode-changed", button: DEFAULT_BUTTONS.rotate },
+    { event: "space-changed", button: DEFAULT_BUTTONS.toggleSpace },
+    { event: "axis-changed", button: DEFAULT_BUTTONS.translate },
+  ] as const)(
+    "stops later buttons when $event changes selection",
+    ({ event, button }, { onTestFinished }) => {
       const fixture = createTransformControls();
       const wrapper = createControls(fixture.controls);
       updateInput(wrapper);
       const change = () => {
+        fixture.controls.removeEventListener(event, change);
         fixture.controls.axis = "Y";
       };
       fixture.controls.addEventListener(event, change);
+      onTestFinished(() => fixture.controls.removeEventListener(event, change));
       updateInput(wrapper, {
         axes: [1, 0],
         buttons: createGamepadButtons(
-          [event === "mode-changed" ? 1 : 3, true],
-          [14, true],
+          [button, true],
+          [DEFAULT_BUTTONS.axisZ, true],
         ),
       });
       expect(fixture.controls.axis).toBe("Y");

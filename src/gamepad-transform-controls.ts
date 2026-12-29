@@ -714,24 +714,23 @@ export class GamepadTransformControls extends GamepadControls {
   }
 
   /**
-   * Switches TransformControls mode and refreshes the active axis.
+   * Restores the requested mode's axis even when the mode is already active.
    *
    * @param mode - TransformControls mode to activate.
    */
   #setMode(mode: TransformControlsMode): void {
-    if (this.#controls.mode === mode) {
-      return;
+    if (this.#controls.mode !== mode) {
+      this.#endTransform(false);
+      if (!this.#canApplyInput()) {
+        return;
+      }
+      const context = { ...this.#readContext(), mode };
+      this.#controls.setMode(mode);
+      if (!this.#afterCallback(context)) {
+        return;
+      }
     }
-    this.#endTransform(false);
-    if (!this.#canApplyInput()) {
-      return;
-    }
-    const context = { ...this.#readContext(), mode };
-    this.#controls.setMode(mode);
-    if (this.#afterCallback(context)) {
-      // A mode button explicitly selects that mode's remembered axis.
-      this.#setActiveAxis(this.#resolveAxis(null));
-    }
+    this.#setActiveAxis(this.#resolveAxis(null));
   }
 
   /**
