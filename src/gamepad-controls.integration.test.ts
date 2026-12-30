@@ -4561,7 +4561,7 @@ describe("effective camera projection", () => {
   );
 
   integrationTest(
-    "Drag emits one movement event for simultaneous drag and rotation after zoom",
+    "Drag skips a zero-time frame and emits one event for translation and rotation after zoom",
     ({ cleanup, gamepadPolling }) => {
       const scenario = createProjectionScenario(
         "drag",
@@ -4574,8 +4574,14 @@ describe("effective camera projection", () => {
         },
       );
       scenario.acquire();
+      const input = { axes: [0.5, -0.5, 0.5, 0] };
+      const initial = pose(scenario.mesh);
+      scenario.step(input, 0);
+      expectPose(scenario.mesh, initial);
+      expect(scenario.events).toEqual(["start"]);
+
       const before = scenario.projectedPosition();
-      scenario.step({ axes: [0.5, -0.5, 0.5, 0] });
+      scenario.step(input);
       const displacement = scenario.projectedPosition().sub(before);
       expect(displacement.x).toBeCloseTo(0.02, 10);
       expect(displacement.y).toBeCloseTo(0.02, 10);

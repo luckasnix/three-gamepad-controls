@@ -76,8 +76,10 @@ The wrapped `DragControls` instance continues to dispatch its native events:
 | `hoveron` | Fired when the center reticle ray moves onto a draggable object. |
 | `hoveroff` | Fired when the center reticle ray moves off the current hovered object. |
 | `dragstart` | Fired when a gamepad press grabs an object. |
-| `drag` | Fired once per frame when gamepad input moves or rotates the selected object. |
+| `drag` | Fired once per frame when gamepad input changes the selected object's local position or orientation, even when both change. |
 | `dragend` | Fired when a gamepad press drops an object, when the wrapped controls are disabled, when the gamepad disconnects, or when the wrapper is disposed. |
+
+The object stays selected when stick input leaves its position and orientation unchanged. For example, `update(0)` emits no `drag`. With `dragSpeed: 0`, rotation alone can still trigger the event. With either rotation speed set to zero, translation alone can still trigger it.
 
 If you use the same sticks for camera navigation and dragging, pause the camera gamepad control on `dragstart` and re-enable it on `dragend`.
 

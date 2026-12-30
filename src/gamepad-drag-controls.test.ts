@@ -331,6 +331,73 @@ describe("GamepadDragControls dragging", () => {
   );
 
   for (const projection of ["perspective", "orthographic"]) {
+    const createCamera = () =>
+      projection === "perspective"
+        ? createPerspectiveCamera()
+        : new OrthographicCamera(-2, 2, 1, -1);
+
+    gamepadTest.for([
+      { name: "zero time for translation", axes: [1, 0, 0, 0], delta: 0 },
+      { name: "zero time for rotation", axes: [0, 0, 1, 0], delta: 0 },
+      { name: "zero time for both sticks", axes: [1, -1, 1, -1], delta: 0 },
+      { name: "zero drag speed", axes: [1, 0, 0, 0], dragSpeed: 0 },
+      { name: "zero rotation speed", axes: [0, 0, 1, 0], rotateSpeed: 0 },
+      {
+        name: "zero native rotation speed",
+        axes: [0, 0, 0, -1],
+        nativeSpeed: 0,
+      },
+    ])(
+      `skips drag but keeps the selection with $name (${projection})`,
+      ({
+        axes,
+        delta = 1 / 60,
+        dragSpeed = 1,
+        rotateSpeed = 1,
+        nativeSpeed = 1,
+      }) => {
+        const fixture = createDragControls(createCamera());
+        const native = fixture.controls;
+        native.rotateSpeed = nativeSpeed;
+        const controls = createControls(native, { dragSpeed, rotateSpeed });
+        const object = new Object3D();
+        grabObject(controls, fixture, object);
+        polling.publishFrame([0]);
+        controls.update(1 / 60);
+        expect(eventTypes(native)).toEqual(["hoveron", "dragstart"]);
+        native.dispatchEvent.mockClear();
+        const position = object.position.clone();
+        const rotation = object.quaternion.clone();
+        const rotate = vi.spyOn(object, "rotateOnWorldAxis");
+        const updateMatrix = vi.spyOn(object, "updateMatrixWorld");
+
+        polling.publishFrame([0, { axes }]);
+        controls.update(delta);
+        expect(object.position).toEqual(position);
+        expect(object.quaternion.equals(rotation)).toBe(true);
+        expect(eventTypes(native)).toEqual([]);
+        expect(rotate).not.toHaveBeenCalled();
+        expect(updateMatrix).not.toHaveBeenCalled();
+
+        native.rotateSpeed = 1;
+        polling.publishFrame([0, { axes: [1, 0, 1, 0] }]);
+        controls.update(1 / 60);
+        expect(object.position.equals(position)).toBe(dragSpeed === 0);
+        expect(object.quaternion.angleTo(rotation)).toBeCloseTo(
+          (rotateSpeed * Math.PI) / 60,
+          10,
+        );
+        expect(native.dispatchEvent).toHaveBeenCalledExactlyOnceWith({
+          type: "drag",
+          object,
+        });
+
+        polling.publishFrame([0, { buttons: createGamepadButtons([0, true]) }]);
+        controls.update(1 / 60);
+        expect(eventTypes(native)).toEqual(["drag", "dragend"]);
+      },
+    );
+
     gamepadTest.for([
       { dragSpeed: 0, delta: 0 },
       { dragSpeed: 0, delta: 1 / 60 },
@@ -339,11 +406,7 @@ describe("GamepadDragControls dragging", () => {
     ])(
       `keeps the selection under zero X scale (${projection}, speed $dragSpeed, delta $delta)`,
       ({ dragSpeed, delta }) => {
-        const camera =
-          projection === "perspective"
-            ? createPerspectiveCamera()
-            : new OrthographicCamera(-2, 2, 1, -1);
-        const dragFixture = createDragControls(camera);
+        const dragFixture = createDragControls(createCamera());
         const controls = createControls(dragFixture.controls, { dragSpeed });
         const parent = new Group();
         const object = new Object3D();
@@ -370,6 +433,59 @@ describe("GamepadDragControls dragging", () => {
       },
     );
   }
+
+  gamepadTest(
+    "advances the world reference without drag when the parent moves by the same amount",
+    () => {
+      const fixture = createDragControls(
+        new OrthographicCamera(-30, 30, 1, -1),
+      );
+      const controls = createControls(fixture.controls);
+      const parent = new Group();
+      const object = new Object3D();
+      parent.add(object);
+      grabObject(controls, fixture, object);
+      const input = { axes: [1, 0, 0, 0] };
+      parent.position.x = 1;
+      polling.publishFrame([0, input]);
+      controls.update(0);
+      expect(object.position.x).toBe(0);
+
+      polling.publishFrame([0, input]);
+      controls.update(1 / 60);
+      expect(object.position.x).toBe(0);
+      expect(eventTypes(fixture.controls)).toEqual(["hoveron", "dragstart"]);
+
+      polling.publishFrame([0, input]);
+      controls.update(1 / 60);
+      expect(object.position.x).toBe(1);
+      expect(eventTypes(fixture.controls)).toEqual([
+        "hoveron",
+        "dragstart",
+        "drag",
+      ]);
+    },
+  );
+
+  gamepadTest("reports tiny movements with negative speed multipliers", () => {
+    const fixture = createDragControls();
+    const controls = createControls(fixture.controls, {
+      dragSpeed: -1e-12,
+      rotateSpeed: -1e-12,
+    });
+    const object = new Object3D();
+    grabObject(controls, fixture, object);
+    fixture.controls.dispatchEvent.mockClear();
+    polling.publishFrame([0, { axes: [1, 0, 0, 0] }]);
+    controls.update(1 / 60);
+    expect(object.position.x).toBeLessThan(0);
+    expect(eventTypes(fixture.controls)).toEqual(["drag"]);
+
+    polling.publishFrame([0, { axes: [0, 0, 1, 0] }]);
+    controls.update(1 / 60);
+    expect(object.quaternion.y).toBeLessThan(0);
+    expect(eventTypes(fixture.controls)).toEqual(["drag", "drag"]);
+  });
 
   gamepadTest.for([
     { name: "zero Y scale", scale: new Vector3(1, 0, 1) },
@@ -506,6 +622,37 @@ describe("GamepadDragControls dragging", () => {
 });
 
 describe("GamepadDragControls rotation", () => {
+  gamepadTest("ignores full turns without introducing rotation drift", () => {
+    const fixture = createDragControls();
+    const controls = createControls(fixture.controls);
+    const object = new Object3D();
+    grabObject(controls, fixture, object);
+    const rotation = object.quaternion.clone();
+    polling.publishFrame([0, { axes: [0, 0, 1, -1] }]);
+    controls.update(1);
+    expect(object.quaternion.equals(rotation)).toBe(true);
+    expect(eventTypes(fixture.controls)).toEqual(["hoveron", "dragstart"]);
+  });
+
+  gamepadTest.for([1, -1])(
+    "skips drag when the final quaternion is the original times %i",
+    (sign) => {
+      const fixture = createDragControls();
+      const controls = createControls(fixture.controls);
+      const object = new Object3D();
+      object.rotation.set(0.2, 0.3, 0.4);
+      grabObject(controls, fixture, object);
+      const { x, y, z, w } = object.quaternion;
+      vi.spyOn(object, "rotateOnWorldAxis").mockImplementationOnce(() => {
+        object.quaternion.set(sign * x, sign * y, sign * z, sign * w);
+        return object;
+      });
+      polling.publishFrame([0, { axes: [0, 0, 1, 0] }]);
+      controls.update(1 / 60);
+      expect(eventTypes(fixture.controls)).toEqual(["hoveron", "dragstart"]);
+    },
+  );
+
   gamepadTest("rotates around camera-relative world axes", () => {
     const dragFixture = createDragControls();
     const object = new Object3D();

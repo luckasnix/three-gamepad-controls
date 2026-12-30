@@ -3,6 +3,7 @@ import {
   type Intersection,
   Matrix4,
   type Object3D,
+  Quaternion,
   Vector2,
   Vector3,
 } from "three";
@@ -97,6 +98,14 @@ type GroupLikeObject = Object3D & {
 const isFinitePosition = ({ x, y, z }: Vector3): boolean =>
   Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z);
 
+// Skip whole turns before trigonometric rounding can introduce drift.
+const rotationAngle = (angle: number): number =>
+  angle % (2 * Math.PI) === 0 ? 0 : angle;
+
+// Component comparisons preserve changes too small for Quaternion.angleTo().
+const sameOrientation = (a: Quaternion, b: Quaternion): boolean =>
+  a.equals(b) || (a.x === -b.x && a.y === -b.y && a.z === -b.z && a.w === -b.w);
+
 /**
  * Adds gamepad support to Three.js `DragControls`.
  *
@@ -112,6 +121,7 @@ export class GamepadDragControls extends GamepadControls {
   readonly #selectedWorldPosition: Vector3;
   readonly #nextWorldPosition: Vector3;
   readonly #selectedLocalPosition: Vector3;
+  readonly #previousQuaternion: Quaternion;
   readonly #cameraRight: Vector3;
   readonly #cameraUp: Vector3;
   readonly #cameraToSelected: Vector3;
@@ -148,6 +158,7 @@ export class GamepadDragControls extends GamepadControls {
     this.#selectedWorldPosition = new Vector3();
     this.#nextWorldPosition = new Vector3();
     this.#selectedLocalPosition = new Vector3();
+    this.#previousQuaternion = new Quaternion();
     this.#cameraRight = new Vector3();
     this.#cameraUp = new Vector3();
     this.#cameraToSelected = new Vector3();
@@ -281,10 +292,15 @@ export class GamepadDragControls extends GamepadControls {
     }
     this.#updateDragCameraState();
     const scale = dragSpeed * deltaTime;
+    const deltaX = dragX * this.#viewSize.x * scale;
+    const deltaY = -dragY * this.#viewSize.y * scale;
+    if (deltaX === 0 && deltaY === 0) {
+      return false;
+    }
     this.#nextWorldPosition
       .copy(this.#selectedWorldPosition)
-      .addScaledVector(this.#cameraRight, dragX * this.#viewSize.x * scale)
-      .addScaledVector(this.#cameraUp, -dragY * this.#viewSize.y * scale);
+      .addScaledVector(this.#cameraRight, deltaX)
+      .addScaledVector(this.#cameraUp, deltaY);
     return this.#applySelectedWorldPosition(selected);
   }
 
@@ -308,16 +324,22 @@ export class GamepadDragControls extends GamepadControls {
     if (rotateX === 0 && rotateY === 0) {
       return false;
     }
-    this.#updateCameraAxes();
     const scale =
       this.#controls.rotateSpeed * rotateSpeed * deltaTime * Math.PI;
-    if (rotateX !== 0) {
-      selected.rotateOnWorldAxis(this.#cameraUp, rotateX * scale);
+    const angleX = rotationAngle(rotateX * scale);
+    const angleY = rotationAngle(rotateY * scale);
+    if (angleX === 0 && angleY === 0) {
+      return false;
     }
-    if (rotateY !== 0) {
-      selected.rotateOnWorldAxis(this.#cameraRight, rotateY * scale);
+    this.#updateCameraAxes();
+    this.#previousQuaternion.copy(selected.quaternion);
+    if (angleX !== 0) {
+      selected.rotateOnWorldAxis(this.#cameraUp, angleX);
     }
-    return true;
+    if (angleY !== 0) {
+      selected.rotateOnWorldAxis(this.#cameraRight, angleY);
+    }
+    return !sameOrientation(this.#previousQuaternion, selected.quaternion);
   }
 
   /**
@@ -453,10 +475,14 @@ export class GamepadDragControls extends GamepadControls {
         return false;
       }
     }
-    selected.position.copy(localPosition);
+    // An animated parent may already have supplied the whole displacement.
+    const moved = !selected.position.equals(localPosition);
+    if (moved) {
+      selected.position.copy(localPosition);
+    }
     this.#selectedWorldPosition.copy(worldPosition);
     selected.updateMatrixWorld();
-    return true;
+    return moved;
   }
 
   // Preserves the native rotation convention based on the camera's local axes.
