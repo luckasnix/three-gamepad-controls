@@ -9,9 +9,13 @@ Gamepad support for [Three.js](https://threejs.org) controls, built on top of [W
 
 ## 🏗️ Architecture
 
-![Layered architecture showing the shared gamepad input foundation branching into direct application input and Three.js control integrations.](./assets/architecture-diagram.webp "Three.js Gamepad Controls layered architecture")
+![GamepadInput provides button, axis, and stick readings to applications and Three.js wrappers. Individual actions can apply button hysteresis or stick smoothing.](./assets/architecture-diagram.webp "Three.js Gamepad Controls architecture")
 
-The library is organized around `GamepadInput`, which owns the internal gamepad manager for selection and polling, exposes buttons, axes, sticks, haptics, and standard mappings, and processes stick reads through ordered, reusable, stateless pipelines. Applications can consume it directly for gameplay, menus, and custom interactions, or use `GamepadControls` and its ready-made or custom wrappers to integrate with Three.js. Each wrapper action resolves its own axes and pipeline.
+Use [`GamepadInput`](./docs/gamepad-input.md) directly for gameplay and menus, or use a ready-made or custom [`GamepadControls`](./docs/gamepad-controls.md) wrapper for Three.js. Each wrapper owns a `GamepadInput` instance that selects and polls a gamepad through its internal `GamepadManager`. Both APIs expose connection events and [haptic feedback](./docs/haptic-feedback.md).
+
+`stick()` passes two raw axes to a stateless `GamepadStickProcessor`. You can supply a custom processor or compose an ordered `GamepadStickPipeline`. Each [stick action](./docs/gamepad-controls.md#stick-action-bindings) in a wrapper can use its own axes and processor.
+
+For actions that track input across frames, use [`GamepadStickSmoother`](./docs/gamepad-stick-processing.md#stateful-processing) to smooth the result of `stick()` or [`GamepadButtonHysteresis`](./docs/gamepad-input.md#trigger-actions-with-hysteresis) to apply separate press and release thresholds to `buttonValue()`. Keep a separate instance for each action.
 
 ## 📦 Installation
 
