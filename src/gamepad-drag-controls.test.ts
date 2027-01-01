@@ -243,6 +243,38 @@ describe("GamepadDragControls hover and selection", () => {
     expect(dragFixture.intersectObjects).toHaveBeenCalledTimes(
       raycastCallsAfterGrab,
     );
+
+    // The next raycast still hits the same object while select is held.
+    polling.publishFrame([0, { buttons: createGamepadButtons([0, true]) }]);
+    controls.update(1 / 60);
+    expect(dragFixture.controls.dispatchEvent).toHaveBeenCalledTimes(3);
+  });
+
+  gamepadTest("clears hover once when dragend disables DragControls", () => {
+    const fixture = createDragControls();
+    const native = fixture.controls;
+    const controls = createControls(native);
+    grabObject(controls, fixture, new Object3D());
+    polling.publishFrame([0]);
+    controls.update(1 / 60);
+    native.dispatchEvent.mockImplementation(({ type }) => {
+      if (type === "dragend") {
+        native.enabled = false;
+      }
+    });
+    fixture.intersectObjects.mockClear();
+    polling.publishFrame([0, { buttons: createGamepadButtons([0, true]) }]);
+    controls.update(1 / 60);
+    expect(eventTypes(native)).toEqual([
+      "hoveron",
+      "dragstart",
+      "dragend",
+      "hoveroff",
+    ]);
+    polling.publishFrame([0]);
+    controls.update(1 / 60);
+    expect(native.dispatchEvent).toHaveBeenCalledTimes(4);
+    expect(fixture.intersectObjects).not.toHaveBeenCalled();
   });
 
   gamepadTest("selects the outermost group when requested", () => {

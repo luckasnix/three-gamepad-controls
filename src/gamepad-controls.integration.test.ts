@@ -2405,6 +2405,122 @@ describe("native input permissions", () => {
   );
 });
 
+describe("Drag hover on button drop", () => {
+  const grabGroup = (cleanup: Cleanup, polling: GamepadPollingFixture) => {
+    const { camera, element, mesh, scene, syncMatrices } =
+      createThreeEnvironment(cleanup);
+    const group = new Group();
+    scene.add(group);
+    group.add(mesh);
+    const native = new DragControls([group], camera, element);
+    cleanup.add("native", () => native.dispose());
+    native.transformGroup = true;
+    const wrapper = new GamepadDragControls(native);
+    cleanup.add("wrapper", () => wrapper.dispose());
+    const events = collectEvents<
+      DragControlsEventMap,
+      keyof DragControlsEventMap,
+      string
+    >(
+      cleanup,
+      native,
+      ["hoveron", "dragstart", "drag", "dragend", "hoveroff"],
+      "drag",
+      (event) => event.object.uuid,
+    );
+    const on = (type: "dragend" | "hoveroff", listener: () => void) => {
+      native.addEventListener(type, listener);
+      cleanup.add("listener", () => native.removeEventListener(type, listener));
+    };
+    const frame = createFrameDriver(polling, syncMatrices, wrapper);
+    const holdSelect = () =>
+      frame([[0, { buttons: createGamepadButtons([0, true]) }]]);
+    frame([[0]]);
+    holdSelect();
+    frame([[0]]);
+    const hoverOn = { type: "hoveron", source: "drag", data: mesh.uuid };
+    const dropped = [
+      hoverOn,
+      { type: "dragstart", source: "drag", data: group.uuid },
+      { type: "dragend", source: "drag", data: group.uuid },
+    ];
+    const cleared = [
+      ...dropped,
+      { type: "hoveroff", source: "drag", data: mesh.uuid },
+    ];
+    return {
+      native,
+      wrapper,
+      on,
+      holdSelect,
+      events,
+      hoverOn,
+      dropped,
+      cleared,
+    };
+  };
+
+  integrationTest(
+    "restores hover on the child without grabbing again after dragend disables DragControls",
+    ({ cleanup, gamepadPolling }) => {
+      const drag = grabGroup(cleanup, gamepadPolling);
+      drag.on("dragend", () => {
+        drag.native.enabled = false;
+      });
+      drag.holdSelect();
+      expect(drag.events).toEqual(drag.cleared);
+      drag.native.enabled = true;
+      drag.holdSelect();
+      expect(drag.events).toEqual([...drag.cleared, drag.hoverOn]);
+    },
+  );
+
+  integrationTest.for(["pause", "disable and re-enable"] as const)(
+    "keeps hover when dragend requests %s",
+    (action, { cleanup, gamepadPolling }) => {
+      const drag = grabGroup(cleanup, gamepadPolling);
+      drag.on("dragend", () => {
+        if (action === "pause") {
+          drag.wrapper.enabled = false;
+        } else {
+          drag.native.enabled = false;
+          drag.native.enabled = true;
+        }
+      });
+      drag.holdSelect();
+      drag.wrapper.enabled = true;
+      drag.holdSelect();
+      expect(drag.events).toEqual(drag.dropped);
+    },
+  );
+
+  integrationTest.for([
+    "dispose",
+    "disconnect",
+    "dispose on hoveroff",
+  ] as const)(
+    "clears hover exactly once when dragend triggers %s",
+    (action, { cleanup, gamepadPolling }) => {
+      const drag = grabGroup(cleanup, gamepadPolling);
+      if (action === "dispose on hoveroff") {
+        drag.on("dragend", () => {
+          drag.native.enabled = false;
+        });
+        drag.on("hoveroff", () => drag.wrapper.dispose());
+      } else if (action === "disconnect") {
+        drag.on("dragend", () =>
+          dispatchGamepadEvent("gamepaddisconnected", createGamepad(0)),
+        );
+      } else {
+        drag.on("dragend", () => drag.wrapper.dispose());
+      }
+      drag.holdSelect();
+      expect(drag.wrapper.gamepad).toBeNull();
+      expect(drag.events).toEqual(drag.cleared);
+    },
+  );
+});
+
 describe("permission transitions and native state", () => {
   integrationTest.for([
     "mouseUp",

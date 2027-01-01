@@ -182,6 +182,8 @@ export class GamepadDragControls extends GamepadControls {
     if (selected !== null) {
       if (selectStarted) {
         this.#releaseSelected();
+        // A dragend listener may have disabled the native control.
+        this.#canApplyInput();
         return;
       }
       this.#updateSelected(selected, deltaTime);

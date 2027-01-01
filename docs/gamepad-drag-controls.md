@@ -61,7 +61,9 @@ camera.updateProjectionMatrix();
 
 ## Properties
 
-Native disable releases the wrapper's selection and hover when observed by a wrapper update. A selection press observed while disabled is consumed and requires a new press after re-enabling. Hover and drag callbacks can disable or dispose controls; the wrapper rechecks permissions before acquiring a selection and releases its own state when it observes native disable. Pausing only the wrapper retains its selection. See [Native input permissions](./gamepad-controls.md#native-input-permissions).
+When `update()` observes `DragControls.enabled === false`, the wrapper releases its selection and clears hover. It rechecks permissions before grabbing an object and after `dragstart`, `drag`, and a button-triggered `dragend`. The wrapper consumes any select press it observes while the native control is disabled. Grabbing an object after re-enabling requires a new press.
+
+Setting only `GamepadDragControls.enabled` to `false` pauses updates and preserves any current selection and hover. Pausing the wrapper in `dragend` keeps the existing hover. See [Native input permissions](./gamepad-controls.md#native-input-permissions).
 
 Inherits all properties from [`GamepadControls`](./gamepad-controls.md#properties).
 
@@ -74,10 +76,12 @@ The wrapped `DragControls` instance continues to dispatch its native events:
 | Event | Description |
 | --- | --- |
 | `hoveron` | Fired when the center reticle ray moves onto a draggable object. |
-| `hoveroff` | Fired when the center reticle ray moves off the current hovered object. |
+| `hoveroff` | Fired when the reticle leaves the hovered object or the wrapper clears hover on native disable, gamepad disconnection, or disposal. |
 | `dragstart` | Fired when a gamepad press grabs an object. |
 | `drag` | Fired once per frame when gamepad input changes the selected object's local position or orientation, even when both change. |
 | `dragend` | Fired when a gamepad press drops an object, when the wrapped controls are disabled, when the gamepad disconnects, or when the wrapper is disposed. |
+
+Dropping an object normally leaves hover unchanged. If the `dragend` listeners leave `DragControls.enabled` set to `false`, the wrapper emits `hoveroff` once before that `update()` returns. The event identifies the originally hovered object, even when `dragend` identifies its group. After re-enabling, the next raycast emits `hoveron` if the same object is still under the reticle. Holding select does not start another drag.
 
 The object stays selected when stick input leaves its position and orientation unchanged. For example, `update(0)` emits no `drag`. With `dragSpeed: 0`, rotation alone can still trigger the event. With either rotation speed set to zero, translation alone can still trigger it.
 
